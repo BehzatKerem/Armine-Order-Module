@@ -35,6 +35,8 @@
     <string name="warehouse_transfer_row_stock_loading">Stok bilgisi alınıyor…</string>
     <string name="warehouse_transfer_row_stock_error">Stok bilgisi alınamadı: %1$s\nTekrar denemek için dokunun.</string>
     <string name="warehouse_transfer_row_not_found">Ürün bulunamadı</string>
+    <string name="product_row_undefined_tag">Tanımsız etiket</string>
+    <string name="product_row_undefined_tag_meta">Ürün barkodu içermeyen (kodlanmamış) etiket</string>
     <string name="warehouse_transfer_undefined_tag_rejected">Tanımsız etiket okundu, listeye eklenmedi.</string>
     <string name="warehouse_transfer_undefined_removed_on_load">%1$d tanımsız etiket listeden çıkarıldı.</string>
     <string name="warehouse_transfer_stock_errors">Stok Hataları</string>
@@ -234,6 +236,7 @@
     <string name="rfid_counting_all_epcs_sent">Tüm EPC’ler zaten gönderildi.</string>
     <string name="rfid_counting_sending_title">RFID sayım gönderiliyor</string>
     <string name="rfid_counting_sending_progress">Parça %1$d / %2$d\nGönderilen EPC: %3$d / %4$d</string>
+    <string name="rfid_counting_send_retrying">Parça %1$d / %2$d\nTekrar deneniyor (%3$d / %4$d)…\n%5$s</string>
     <string name="rfid_counting_send_success">Sayım gönderildi</string>
     <string name="rfid_counting_send_failed">Parça gönderilemedi</string>
     <string name="rfid_counting_send_partial">%1$d EPC gönderildi. Kalanlar için tekrar deneyin.\n%2$s</string>
@@ -390,12 +393,12 @@
 
     <string name="wholesale_order_scan_start">Taramayı Başlat</string>
     <string name="wholesale_order_scan_done">Tamam</string>
-    <string name="wholesale_order_scan_hint">Fiziksel tetik ile etiket okutun; EPC\'ler anında listelenir.</string>
+    <string name="wholesale_order_scan_hint">Fiziksel tetik ile etiket okutun; ürünler adetleriyle listelenir.</string>
     <string name="wholesale_order_scan_count">%1$d etiket okundu</string>
-    <string name="wholesale_order_total_tags_footer">Toplam EPC: %1$d</string>
+    <string name="wholesale_order_total_tags_footer">Toplam: %1$d adet</string>
     <string name="wholesale_order_rfid_connect_failed">RFID okuyucuya bağlanılamadı.</string>
 
-    <string name="wholesale_order_lines_summary">%1$d EPC</string>
+    <string name="wholesale_order_lines_summary">%1$d ürün</string>
     <string name="wholesale_order_lines_empty_hint">Henüz EPC okutulmadı. RFID tetik ile okutun veya manuel ekleyin.</string>
     <string name="wholesale_order_add_manual_line">Manuel Ekle</string>
     <string name="wholesale_order_manual_epc_hint">EPC</string>

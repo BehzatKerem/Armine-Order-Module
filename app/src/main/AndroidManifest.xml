@@ -124,6 +124,7 @@
 
         <activity
             android:name=".RfidHandheldCountingDetailActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false" />
 
         <activity

@@ -2,6 +2,9 @@ package com.example.armineordermodule;
 
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
@@ -25,16 +28,26 @@ import androidx.activity.OnBackPressedCallback;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 /**
  * Toptan siparis urun okutma ekrani (akisin 3. adimi).
- * Depo + aciklama onceki adimda ({@link WholesaleOrderSetupActivity}) secilir;
- * bu ekranda yalnizca ham EPC okutma (parse / miktar yok) ve kaydet islemleri vardir.
+ * Depo + aciklama onceki adimda ({@link WholesaleOrderSetupActivity}) secilir.
+ *
+ * Siparis EPC olarak tutulur ve gonderilir (her satir = tek EPC). Ekranda ise depo
+ * transferindeki gibi EPC'ler barkoda (ilk 13 hane) gore gruplanip urun adi + adet olarak
+ * gosterilir. Her yeni barkod icin secilen depodaki urun bilgisi bir kez sorgulanir
+ * (FrogMobileHandheldWholesaleOrder/GetProductByBarcode); ayni barkodun sonraki okumalari sadece adedi arttirir.
+ * Stoksuz urunler burada listeden cikarilmaz; stok kontrolu ozet ekranindadir.
  */
 public class WholesaleOrderActivity extends AppCompatActivity {
 
@@ -51,8 +64,30 @@ public class WholesaleOrderActivity extends AppCompatActivity {
     /** Ayni anda coklu cakisan etiket icin tek uyari penceresi. */
     private static final long DUPLICATE_WARNING_THROTTLE_MS = 2500L;
 
+    /** Liste en fazla bu aralikla yeniden cizilir (docs/chainway-rfid.md: 200-500 ms). */
+    private static final long RENDER_INTERVAL_MS = 300L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean renderScheduled = new AtomicBoolean(false);
+    private final AtomicBoolean newTagsSinceRender = new AtomicBoolean(false);
+    private long lastRenderAtMs;
+    private final Runnable renderRunnable = this::runScheduledRender;
+
     private WholesaleOrder order;
-    private WholesaleOrderLineAdapter lineAdapter;
+    private WarehouseTransferProductAdapter lineAdapter;
+    private RecyclerView rvOrderLines;
+
+    /** Barkod -> urun sorgu durumu. Sadece ana thread'de okunur/yazilir. */
+    private final Map<String, ProductLookup> lookups = new HashMap<>();
+
+    private static final class ProductLookup {
+        WarehouseTransferProductAdapter.LookupState state;
+        WarehouseProductInfo product;
+        String errorMessage;
+
+        ProductLookup(WarehouseTransferProductAdapter.LookupState state) {
+            this.state = state;
+        }
+    }
 
     private TextView tvOrderCustomerName;
     private View dotRfidStatus;
@@ -76,7 +111,7 @@ public class WholesaleOrderActivity extends AppCompatActivity {
     private AlertDialog cancelScanDialog;
     private TextView tvCancelEpcStatus;
     private TextView tvCancelEpcEmpty;
-    private RfidHandheldCountingEpcAdapter cancelEpcAdapter;
+    private WarehouseTransferProductAdapter cancelEpcAdapter;
     private final LinkedHashSet<String> pendingCancelEpcs = new LinkedHashSet<>();
 
     @Override
@@ -107,6 +142,9 @@ public class WholesaleOrderActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateRfidUi();
+        if (retryFailedLookups()) {
+            renderLines();
+        }
         if (RfidPreferences.isRfidEnabled(this) && !RfidConnectionManager.isConnected()) {
             RfidConnectionManager.autoReconnectIfNeededAsync(result -> {
                 updateRfidUi();
@@ -116,6 +154,7 @@ public class WholesaleOrderActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(renderRunnable);
         dismissCancelScanDialog(false);
         if (isScanning) {
             RfidConnectionManager.stopInventoryAsync(null);
@@ -260,17 +299,31 @@ public class WholesaleOrderActivity extends AppCompatActivity {
         tvOrderError = findViewById(R.id.tvOrderError);
         tvLinesEmptyHint = findViewById(R.id.tvLinesEmptyHint);
         tvTotalTagCount = findViewById(R.id.tvTotalTagCount);
-        RecyclerView rvOrderLines = findViewById(R.id.rvOrderLines);
+        rvOrderLines = findViewById(R.id.rvOrderLines);
         fabOrderActions = findViewById(R.id.fabOrderActions);
         rowCancelBarcode = findViewById(R.id.rowCancelBarcode);
         FloatingActionButton fabCancelBarcode = findViewById(R.id.fabCancelBarcode);
         MaterialButton btnGoToSummary = findViewById(R.id.btnGoToSummary);
 
-        lineAdapter = new WholesaleOrderLineAdapter();
+        lineAdapter = new WarehouseTransferProductAdapter();
+        lineAdapter.setShowStock(order.stockControlEnabled);
         rvOrderLines.setLayoutManager(new LinearLayoutManager(this));
         rvOrderLines.setAdapter(lineAdapter);
-        // Satirdaki cop kutusu, FAB menusundeki "Iptal Barkod" ile ayni modali acar.
-        lineAdapter.setOnLineDeleteClickListener(line -> openCancelBarcodeFromLine());
+        lineAdapter.setListener(new WarehouseTransferProductAdapter.Listener() {
+            @Override
+            public void onDeleteClick(WarehouseTransferProductAdapter.Row row) {
+                // Satirdaki cop kutusu, FAB menusundeki "Iptal Barkod" ile ayni modali acar.
+                openCancelBarcodeFromLine();
+            }
+
+            @Override
+            public void onRetryClick(WarehouseTransferProductAdapter.Row row) {
+                if (row.barcode != null) {
+                    requestLookup(row.barcode);
+                    renderLines();
+                }
+            }
+        });
 
         btnBack.setOnClickListener(v -> requestLeaveScanScreen());
         btnAddManualLine.setOnClickListener(v -> showAddManualLineDialog());
@@ -355,11 +408,165 @@ public class WholesaleOrderActivity extends AppCompatActivity {
             }
             RfidConnectionManager.playBeep();
             addEpcLine(normalized);
-            renderLines();
-            updateTotalTagCountUi();
-            clearError();
+            // Ekran her etikette degil, RENDER_INTERVAL_MS'de bir toplu cizilir.
+            newTagsSinceRender.set(true);
+            scheduleRender();
         });
         return false;
+    }
+
+    /**
+     * Ana thread. Bekleyen cizim varsa yenisi eklenmez; son cizimden RENDER_INTERVAL_MS
+     * gecmisse hemen, gecmemisse kalan sure sonunda cizilir.
+     */
+    private void scheduleRender() {
+        if (!renderScheduled.compareAndSet(false, true)) {
+            return;
+        }
+        long wait = lastRenderAtMs + RENDER_INTERVAL_MS - SystemClock.uptimeMillis();
+        mainHandler.postDelayed(renderRunnable, Math.max(0L, wait));
+    }
+
+    private void runScheduledRender() {
+        renderScheduled.set(false);
+        boolean newTags = newTagsSinceRender.getAndSet(false);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        renderLines();
+        if (newTags) {
+            rvOrderLines.scrollToPosition(0);
+            clearError();
+        }
+    }
+
+    // --- Urun sorgusu (ana thread) ---
+
+    /** Listede olup sorgusu hic baslatilmamis barkodlar icin sorgu acar. Actiysa true. */
+    private boolean ensureLookups(Set<String> barcodes) {
+        boolean started = false;
+        for (String barcode : barcodes) {
+            if (!lookups.containsKey(barcode)) {
+                requestLookup(barcode);
+                started = true;
+            }
+        }
+        return started;
+    }
+
+    /** Hata almis sorgulari tekrar baslatir. Tekrar baslatilan varsa true. */
+    private boolean retryFailedLookups() {
+        List<String> failed = new ArrayList<>();
+        for (Map.Entry<String, ProductLookup> entry : lookups.entrySet()) {
+            if (entry.getValue().state == WarehouseTransferProductAdapter.LookupState.ERROR) {
+                failed.add(entry.getKey());
+            }
+        }
+        for (String barcode : failed) {
+            requestLookup(barcode);
+        }
+        return !failed.isEmpty();
+    }
+
+    /** Barkod basina tek istek: sorgu yukleniyor ya da yuklendiyse tekrar istenmez. */
+    private void requestLookup(String barcode) {
+        ProductLookup existing = lookups.get(barcode);
+        if (existing != null && existing.state != WarehouseTransferProductAdapter.LookupState.ERROR) {
+            return;
+        }
+        ProductLookup lookup = new ProductLookup(WarehouseTransferProductAdapter.LookupState.LOADING);
+        lookups.put(barcode, lookup);
+
+        String serverUrl = ServerPreferences.getServerUrl(this);
+        String token = AuthPreferences.getToken(this);
+        String databaseName = AuthPreferences.getDefaultDatabase(this);
+        if (TextUtils.isEmpty(serverUrl)) {
+            failLookup(lookup, getString(R.string.server_url_missing));
+            return;
+        }
+        if (TextUtils.isEmpty(token) || !AuthPreferences.hasValidSession(this)) {
+            failLookup(lookup, getString(R.string.warehouses_session_required));
+            return;
+        }
+        if (TextUtils.isEmpty(databaseName)) {
+            failLookup(lookup, getString(R.string.warehouses_database_missing));
+            return;
+        }
+
+        // Urun adi ve stok, siparisin cikacagi depoda sorgulanir.
+        WarehouseProductApiClient.getProductByBarcodeForOrder(serverUrl, token, databaseName, barcode,
+                order.officeCode, order.warehouseCode, new WarehouseProductApiClient.Callback() {
+                    @Override
+                    public void onSuccess(WarehouseProductInfo product) {
+                        if (isDestroyed() || lookups.get(barcode) != lookup) {
+                            return;
+                        }
+                        lookup.state = WarehouseTransferProductAdapter.LookupState.LOADED;
+                        lookup.product = product;
+                        lookup.errorMessage = null;
+                        scheduleRender();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (isDestroyed() || lookups.get(barcode) != lookup) {
+                            return;
+                        }
+                        failLookup(lookup, message);
+                        scheduleRender();
+                    }
+                });
+    }
+
+    private static void failLookup(ProductLookup lookup, String message) {
+        lookup.state = WarehouseTransferProductAdapter.LookupState.ERROR;
+        lookup.product = null;
+        lookup.errorMessage = message;
+    }
+
+    /**
+     * EPC listesini barkoda gore satirlara cevirir. Siparis satirlari okunma sirasiyla
+     * tutuldugu icin tersten gezilir: en son okunan urun ustte. Urun barkodu icermeyen
+     * etiketler en altta tek "Tanimsiz etiket" satirinda toplanir ve sorgulanmaz.
+     */
+    private List<WarehouseTransferProductAdapter.Row> buildRows(List<String> epcList) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        int undefinedCount = 0;
+        for (int i = epcList.size() - 1; i >= 0; i--) {
+            String barcode = EpcBarcodeGrouping.extractBarcode(epcList.get(i));
+            if (barcode == null) {
+                undefinedCount++;
+                continue;
+            }
+            Integer current = counts.get(barcode);
+            counts.put(barcode, current == null ? 1 : current + 1);
+        }
+        List<WarehouseTransferProductAdapter.Row> rows = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            ProductLookup lookup = lookups.get(entry.getKey());
+            WarehouseTransferProductAdapter.LookupState state = lookup != null
+                    ? lookup.state
+                    : WarehouseTransferProductAdapter.LookupState.LOADING;
+            rows.add(new WarehouseTransferProductAdapter.Row(entry.getKey(), entry.getValue(), state,
+                    lookup != null ? lookup.product : null,
+                    lookup != null ? lookup.errorMessage : null));
+        }
+        if (undefinedCount > 0) {
+            rows.add(new WarehouseTransferProductAdapter.Row(null, undefinedCount,
+                    WarehouseTransferProductAdapter.LookupState.UNDEFINED, null, null));
+        }
+        return rows;
+    }
+
+    /** Siparis satirlarindaki EPC'ler, okunma sirasiyla (her satir = tek EPC). */
+    private List<String> orderEpcs() {
+        List<String> list = new ArrayList<>(order.lines.size());
+        for (WholesaleOrderLine line : order.lines) {
+            if (!TextUtils.isEmpty(line.barcode)) {
+                list.add(line.barcode);
+            }
+        }
+        return list;
     }
 
     /**
@@ -571,7 +778,8 @@ public class WholesaleOrderActivity extends AppCompatActivity {
         tvCancelEpcEmpty = dialogView.findViewById(R.id.tvCancelEpcEmpty);
         RecyclerView rvCancelEpcs = dialogView.findViewById(R.id.rvCancelEpcs);
 
-        cancelEpcAdapter = new RfidHandheldCountingEpcAdapter();
+        cancelEpcAdapter = new WarehouseTransferProductAdapter();
+        cancelEpcAdapter.setShowStock(order.stockControlEnabled);
         rvCancelEpcs.setLayoutManager(new LinearLayoutManager(this));
         rvCancelEpcs.setAdapter(cancelEpcAdapter);
         renderCancelList();
@@ -648,7 +856,7 @@ public class WholesaleOrderActivity extends AppCompatActivity {
         if (cancelEpcAdapter == null) {
             return;
         }
-        cancelEpcAdapter.submitList(new ArrayList<>(pendingCancelEpcs));
+        cancelEpcAdapter.submitList(buildRows(new ArrayList<>(pendingCancelEpcs)));
         if (tvCancelEpcEmpty != null) {
             tvCancelEpcEmpty.setVisibility(pendingCancelEpcs.isEmpty() ? View.VISIBLE : View.GONE);
         }
@@ -702,10 +910,29 @@ public class WholesaleOrderActivity extends AppCompatActivity {
         }
     }
 
+    /** Ana thread. Okuma sirasinda dogrudan degil {@link #scheduleRender} uzerinden cagrilir. */
     private void renderLines() {
-        lineAdapter.submitList(order.lines);
+        lastRenderAtMs = SystemClock.uptimeMillis();
+        List<String> epcList = orderEpcs();
+        List<WarehouseTransferProductAdapter.Row> rows = buildRows(epcList);
+        Set<String> barcodes = new LinkedHashSet<>();
+        for (WarehouseTransferProductAdapter.Row row : rows) {
+            if (row.barcode != null) {
+                barcodes.add(row.barcode);
+            }
+        }
+        // Yeni sorgu baslatildiysa satir durumu degismis olabilir (ör. oturum yok -> hata); tazele.
+        if (ensureLookups(barcodes)) {
+            rows = buildRows(epcList);
+        }
+        lineAdapter.submitList(rows);
         tvLinesEmptyHint.setVisibility(order.lines.isEmpty() ? View.VISIBLE : View.GONE);
-        tvLinesSummary.setText(getString(R.string.wholesale_order_lines_summary, order.totalLineCount()));
+        tvLinesSummary.setText(getString(R.string.wholesale_order_lines_summary, rows.size()));
+        updateTotalTagCountUi();
+        if (cancelScanMode) {
+            // Iptal modalindaki satirlar da urun adini gostersin.
+            renderCancelList();
+        }
     }
 
     private void updateTotalTagCountUi() {

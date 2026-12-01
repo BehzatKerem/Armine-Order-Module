@@ -28,6 +28,9 @@ public final class WarehouseProductApiClient {
 
     private static final String TAG = "WarehouseProductApi";
     private static final String PATH = "/api/FrogMobileHandheldWarehouse/GetProductByBarcode";
+    /** Siparis icin ayri endpoint; ayni istek/yanit modeli ve ayni servis metodu. */
+    private static final String WHOLESALE_ORDER_PATH =
+            "/api/FrogMobileHandheldWholesaleOrder/GetProductByBarcode";
     private static final MediaType JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8");
 
     private WarehouseProductApiClient() {
@@ -40,6 +43,7 @@ public final class WarehouseProductApiClient {
         void onError(String message);
     }
 
+    /** Depo transferi: /api/FrogMobileHandheldWarehouse/GetProductByBarcode. */
     public static void getProductByBarcode(String serverUrl,
                                            String token,
                                            String databaseName,
@@ -47,6 +51,29 @@ public final class WarehouseProductApiClient {
                                            String officeCode,
                                            String warehouseCode,
                                            Callback callback) {
+        request(PATH, serverUrl, token, databaseName, barcode, officeCode, warehouseCode, callback);
+    }
+
+    /** Toptan siparis: /api/FrogMobileHandheldWholesaleOrder/GetProductByBarcode. */
+    public static void getProductByBarcodeForOrder(String serverUrl,
+                                                   String token,
+                                                   String databaseName,
+                                                   String barcode,
+                                                   String officeCode,
+                                                   String warehouseCode,
+                                                   Callback callback) {
+        request(WHOLESALE_ORDER_PATH, serverUrl, token, databaseName, barcode, officeCode,
+                warehouseCode, callback);
+    }
+
+    private static void request(String path,
+                                String serverUrl,
+                                String token,
+                                String databaseName,
+                                String barcode,
+                                String officeCode,
+                                String warehouseCode,
+                                Callback callback) {
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         if (TextUtils.isEmpty(token)) {
@@ -76,7 +103,7 @@ public final class WarehouseProductApiClient {
                 throw new IllegalArgumentException("Empty server url");
             }
             request = new Request.Builder()
-                    .url(base + PATH)
+                    .url(base + path)
                     .post(RequestBody.create(requestJson.toString(), JSON_MEDIA_TYPE))
                     .addHeader("Content-Type", "application/json")
                     .addHeader("Authorization", "Bearer " + token)
@@ -89,7 +116,7 @@ public final class WarehouseProductApiClient {
         ApiHttpClient.get().newCall(request).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                Log.w(TAG, "GetProductByBarcode baglanti hatasi: " + barcode, e);
+                Log.w(TAG, path + " baglanti hatasi: " + barcode, e);
                 mainHandler.post(() -> callback.onError(
                         "Sunucuya baglanilamadi. Internet baglantinizi kontrol edin."));
             }
@@ -116,7 +143,7 @@ public final class WarehouseProductApiClient {
                     WarehouseProductInfo product = parse(code, body, barcode);
                     mainHandler.post(() -> callback.onSuccess(product));
                 } catch (ApiException e) {
-                    Log.w(TAG, "GetProductByBarcode " + code + ": " + e.getMessage());
+                    Log.w(TAG, path + " " + code + ": " + e.getMessage());
                     mainHandler.post(() -> callback.onError(e.getMessage()));
                 }
             }

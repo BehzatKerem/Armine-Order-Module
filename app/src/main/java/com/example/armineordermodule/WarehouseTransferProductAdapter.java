@@ -28,7 +28,9 @@ public class WarehouseTransferProductAdapter
         LOADED,
         ERROR,
         /** Stok Hatalari listesi: urun listeden cikarildi, sebep errorMessage'da. */
-        REMOVED
+        REMOVED,
+        /** Urun barkodu icermeyen etiketler (ör. E280...): tek satirda toplanir, sorgulanmaz. */
+        UNDEFINED
     }
 
     /** Bir barkodun ekrandaki satiri. */
@@ -62,6 +64,16 @@ public class WarehouseTransferProductAdapter
     private final List<Row> rows = new ArrayList<>();
     @Nullable
     private Listener listener;
+    private boolean showStock = true;
+
+    /**
+     * false: bulunan urunlerde depo stogu satiri gizlenir (ör. stok kontrolu kapali siparis).
+     * Yukleniyor / hata / bulunamadi durumlari yine gosterilir.
+     */
+    public void setShowStock(boolean showStock) {
+        this.showStock = showStock;
+        notifyDataSetChanged();
+    }
 
     /** Verilmezse (Iptal Barkod modali) cop kutusu gizlenir, satir dokunusu bos kalir. */
     public void setListener(@Nullable Listener listener) {
@@ -88,7 +100,7 @@ public class WarehouseTransferProductAdapter
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Row row = rows.get(position);
-        holder.bind(row);
+        holder.bind(row, showStock);
         if (listener != null) {
             holder.btnDelete.setVisibility(View.VISIBLE);
             holder.btnDelete.setOnClickListener(v -> {
@@ -135,13 +147,20 @@ public class WarehouseTransferProductAdapter
             tvStock = itemView.findViewById(R.id.tvProductStock);
         }
 
-        void bind(Row row) {
+        void bind(Row row, boolean showStock) {
             Context context = itemView.getContext();
             tvQty.setText(context.getString(R.string.warehouse_transfer_row_qty, row.qty));
 
             int subtitleColor = ContextCompat.getColor(context, R.color.login_subtitle);
             int errorColor = ContextCompat.getColor(context, R.color.login_error);
             int okColor = ContextCompat.getColor(context, R.color.login_primary);
+
+            if (row.state == LookupState.UNDEFINED) {
+                tvName.setText(R.string.product_row_undefined_tag);
+                tvMeta.setText(R.string.product_row_undefined_tag_meta);
+                tvStock.setVisibility(View.GONE);
+                return;
+            }
 
             WarehouseProductInfo product = row.product;
             tvName.setText(product != null && product.found ? product.displayName() : row.barcode);
@@ -167,6 +186,8 @@ public class WarehouseTransferProductAdapter
                     if (product == null || !product.found) {
                         tvStock.setText(R.string.warehouse_transfer_row_not_found);
                         tvStock.setTextColor(errorColor);
+                    } else if (!showStock) {
+                        tvStock.setVisibility(View.GONE);
                     } else if (row.qty > product.availableQty) {
                         tvStock.setText(context.getString(R.string.warehouse_transfer_row_stock_short,
                                 product.formattedAvailableQty()));

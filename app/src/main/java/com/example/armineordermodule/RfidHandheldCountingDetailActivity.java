@@ -3,6 +3,8 @@ package com.example.armineordermodule;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -49,6 +51,11 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
     private AlertDialog sendProgressDialog;
     private TextView tvSendProgress;
     private FloatingActionButton fabPreviewSendJson;
+    /** Ag/5xx hatasinda ayni parcayi otomatik tekrar gonderme (2 sn, 4 sn, 8 sn). */
+    private static final int MAX_CHUNK_RETRIES = 3;
+    private static final long RETRY_BASE_DELAY_MS = 2000L;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
+    private int chunkRetryCount = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +114,7 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        retryHandler.removeCallbacksAndMessages(null);
         dismissSendProgressDialog();
         super.onDestroy();
     }
@@ -398,6 +406,7 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
         RfidHandheldCountingStore.upsert(this, counting);
 
         isSending = true;
+        chunkRetryCount = 0;
         fabCountActions.setEnabled(false);
         showSendProgressDialog();
         sendNextChunk(serverUrl, token);
@@ -433,6 +442,7 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
                 chunk.json, new RfidHandheldCountingApiClient.SendCallback() {
                     @Override
                     public void onSuccess() {
+                        chunkRetryCount = 0;
                         counting.markChunkSent(chunk.epcsByLocationGuid);
                         if (counting.unsentEpcCount() <= 0) {
                             counting.status = RfidHandheldCounting.STATUS_SENT;
@@ -447,7 +457,27 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
                     }
 
                     @Override
-                    public void onError(String message) {
+                    public void onError(String message, boolean retryable) {
+                        if (isFinishing() || isDestroyed()) {
+                            isSending = false;
+                            return;
+                        }
+                        if (retryable && chunkRetryCount < MAX_CHUNK_RETRIES) {
+                            chunkRetryCount++;
+                            long delay = RETRY_BASE_DELAY_MS << (chunkRetryCount - 1);
+                            Log.w(TAG, "Parca " + chunk.chunkIndex + " tekrar denenecek ("
+                                    + chunkRetryCount + "/" + MAX_CHUNK_RETRIES + "): " + message);
+                            if (tvSendProgress != null) {
+                                tvSendProgress.setText(getString(
+                                        R.string.rfid_counting_send_retrying,
+                                        chunk.chunkIndex, chunk.chunkCount,
+                                        chunkRetryCount, MAX_CHUNK_RETRIES, message));
+                            }
+                            // Durum degismedigi icin takeNext ayni parcayi (ayni TransferGuid +
+                            // ChunkIndex + icerik) uretir; sunucu tekrar gelirse atlar.
+                            retryHandler.postDelayed(() -> sendNextChunk(serverUrl, token), delay);
+                            return;
+                        }
                         failSend(message);
                     }
                 });

@@ -39,7 +39,12 @@ public final class RfidHandheldCountingApiClient {
     public interface SendCallback {
         void onSuccess();
 
-        void onError(String message);
+        /**
+         * @param retryable true: ag/zaman asimi, 5xx (503 kilit dahil) veya JSON olmayan yanit.
+         *                  Ayni parca aynen tekrar gonderilebilir (sunucu tekrar parcayi atlar).
+         *                  false: 400/401/403/404/409 vb.; tekrar denemek ise yaramaz.
+         */
+        void onError(String message, boolean retryable);
     }
 
     public static void fetchByCode(String serverUrl, String token, String countingCode,
@@ -110,11 +115,11 @@ public final class RfidHandheldCountingApiClient {
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         if (TextUtils.isEmpty(token)) {
-            mainHandler.post(() -> callback.onError("Oturum bulunamadi. Tekrar giris yapin."));
+            mainHandler.post(() -> callback.onError("Oturum bulunamadi. Tekrar giris yapin.", false));
             return;
         }
         if (TextUtils.isEmpty(countingCode) || chunkJson == null) {
-            mainHandler.post(() -> callback.onError("Gonderim verisi eksik."));
+            mainHandler.post(() -> callback.onError("Gonderim verisi eksik.", false));
             return;
         }
 
@@ -130,7 +135,7 @@ public final class RfidHandheldCountingApiClient {
                     .addHeader("Content-Type", "application/json")
                     .build();
         } catch (Exception e) {
-            mainHandler.post(() -> callback.onError("Sunucu adresi gecersiz."));
+            mainHandler.post(() -> callback.onError("Sunucu adresi gecersiz.", false));
             return;
         }
 
@@ -138,7 +143,8 @@ public final class RfidHandheldCountingApiClient {
             @Override
             public void onFailure(Call call, IOException e) {
                 mainHandler.post(() -> callback.onError(
-                        "Sunucuya baglanilamadi. Internet baglantinizi ve sunucu adresini kontrol edin."));
+                        "Sunucuya baglanilamadi. Internet baglantinizi ve sunucu adresini kontrol edin.",
+                        true));
             }
 
             @Override
@@ -147,23 +153,18 @@ public final class RfidHandheldCountingApiClient {
                 try {
                     bodyString = response.body() != null ? response.body().string() : "";
                 } catch (IOException e) {
-                    mainHandler.post(() -> callback.onError("Sunucu yaniti okunamadi."));
+                    mainHandler.post(() -> callback.onError("Sunucu yaniti okunamadi.", true));
                     return;
                 } finally {
                     response.close();
                 }
 
-                if (response.code() == 401 || response.code() == 403) {
-                    mainHandler.post(() -> callback.onError("Oturum gecersiz. Tekrar giris yapin."));
-                    return;
-                }
-
-                String error = parseSendResponse(response.code(), bodyString);
+                SendResult result = parseSendResponse(response.code(), bodyString);
                 mainHandler.post(() -> {
-                    if (error == null) {
+                    if (result == null) {
                         callback.onSuccess();
                     } else {
-                        callback.onError(error);
+                        callback.onError(result.message, result.retryable);
                     }
                 });
             }
@@ -241,23 +242,58 @@ public final class RfidHandheldCountingApiClient {
         return parsed;
     }
 
-    /** Basariliysa null, degilse hata mesaji. */
-    private static String parseSendResponse(int httpCode, String body) {
+    private static final class SendResult {
+        final String message;
+        final boolean retryable;
+
+        SendResult(String message, boolean retryable) {
+            this.message = message;
+            this.retryable = retryable;
+        }
+    }
+
+    /**
+     * Basariliysa null, degilse hata.
+     * Parca ancak 2xx + JSON + "success": true ile basarili sayilir. Aksi halde
+     * (bos yanit, HTML sayfasi, success alani yok) parca gonderilmemis kabul edilir;
+     * boylece yanlis sunucu/proxy yanitinda lokal sayim silinmez.
+     * Sunucu sozlesmesi: 5xx (503 kilit dahil) ve JSON olmayan yanit -> ayni parca tekrar
+     * gonderilebilir; 400/401/403/404/409 -> tekrar denemek ise yaramaz.
+     */
+    private static SendResult parseSendResponse(int httpCode, String body) {
         boolean httpOk = httpCode >= 200 && httpCode < 300;
-        if (TextUtils.isEmpty(body)) {
-            return httpOk ? null : "Sunucu hatasi (" + httpCode + ")";
-        }
-        try {
-            JSONObject json = new JSONObject(body);
-            boolean success = json.optBoolean("success", httpOk);
-            String message = json.optString("message", "");
-            if (success) {
-                return null;
+        boolean authError = httpCode == 401 || httpCode == 403;
+        boolean serverError = httpCode >= 500;
+
+        JSONObject json = null;
+        if (!TextUtils.isEmpty(body)) {
+            try {
+                json = new JSONObject(body);
+            } catch (JSONException ignored) {
+                // JSON degil (proxy/HTML sayfasi vb.)
             }
-            return TextUtils.isEmpty(message) ? "Parca gonderilemedi." : message;
-        } catch (JSONException e) {
-            return httpOk ? null : "Sunucu yaniti anlasilamadi.";
         }
+
+        if (json != null && httpOk && json.optBoolean("success", false)) {
+            return null;
+        }
+
+        String message = json != null ? json.optString("message", "").trim() : "";
+        if (authError) {
+            return new SendResult(TextUtils.isEmpty(message)
+                    ? "Oturum gecersiz. Tekrar giris yapin." : message, false);
+        }
+        if (json == null) {
+            // Bos/JSON olmayan yanit: ag veya proxy sorunu; ayni parca guvenle tekrar gonderilir.
+            String fallback = TextUtils.isEmpty(body)
+                    ? (httpOk ? "Sunucudan bos yanit alindi." : "Sunucu hatasi (" + httpCode + ")")
+                    : (httpOk ? "Sunucu yaniti anlasilamadi." : "Sunucu hatasi (" + httpCode + ")");
+            return new SendResult(fallback, true);
+        }
+        if (TextUtils.isEmpty(message)) {
+            message = httpOk ? "Parca gonderilemedi." : "Sunucu hatasi (" + httpCode + ")";
+        }
+        return new SendResult(message, serverError);
     }
 
     private static class ParsedResponse {
