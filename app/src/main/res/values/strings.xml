@@ -70,12 +70,10 @@
     <string name="warehouse_transfer_saved">Transfer Nebim\'e gönderilmedi. Cihazda kaydedildi.</string>
     <string name="warehouse_transfer_pending_send">Transfer gönderime hazırlandı</string>
     <string name="warehouse_transfer_sending">Transfer gönderiliyor…</string>
-    <string name="warehouse_transfer_sending_progress">Transfer gönderiliyor…
-Parça %1$d / %2$d</string>
-    <string name="warehouse_transfer_sending_retry">Transfer gönderiliyor…
-Parça %1$d / %2$d, tekrar deneniyor (%3$d)</string>
-    <string name="warehouse_transfer_nebim_failed">Transfer sunucuya ulaştı ama Nebim'e aktarılamadı. Tekrar deneyin.</string>
-    <string name="warehouse_transfer_chunk_unsupported">Sunucu parçalı gönderimi desteklemiyor; transferin yalnızca bir kısmı Nebim'e aktarılmış olabilir. Gönderim durduruldu, yöneticinize bildirin.</string>
+    <string name="warehouse_transfer_sending_progress">Transfer gönderiliyor…\nParça %1$d / %2$d</string>
+    <string name="warehouse_transfer_sending_retry">Transfer gönderiliyor…\nParça %1$d / %2$d, tekrar deneniyor (%3$d)</string>
+    <string name="warehouse_transfer_nebim_failed">Transfer sunucuya ulaştı ama Nebim\'e aktarılamadı. Tekrar deneyin.</string>
+    <string name="warehouse_transfer_chunk_unsupported">Sunucu parçalı gönderimi desteklemiyor; transferin yalnızca bir kısmı Nebim\'e aktarılmış olabilir. Gönderim durduruldu, yöneticinize bildirin.</string>
     <string name="warehouse_transfer_send_failed">Transfer gönderilemedi.</string>
     <string name="warehouse_transfer_sent_fallback">Ofis depolar arası transfer kaydedildi ve Nebim\'e gönderildi</string>
     <string name="warehouse_transfer_sent_locked">Nebim\'e gönderilmiş transfer açılamaz veya silinemez.</string>
