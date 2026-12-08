@@ -105,6 +105,9 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
     private boolean nebimSent;
     private String lastSendError = "";
     private long lastSendAttemptMillis;
+    /** Parcali gonderim ilerlemesi; kayit yeniden yazilirken kaybolmamasi icin tasinir. */
+    private int sendChunkCount;
+    private int sendNextChunkIndex;
     private boolean sending;
     private SendingDialog sendingDialog;
     private final List<String> epcs = new ArrayList<>();
@@ -194,7 +197,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
             finish();
             return;
         }
-        if (!TextUtils.isEmpty(lastSendError)) {
+        if (!TextUtils.isEmpty(lastSendError) || sendChunkCount > 0) {
             Toast.makeText(this, R.string.warehouse_transfer_failed_locked, Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -284,6 +287,8 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         nebimSent = transfer.isNebimSend;
         lastSendError = transfer.lastSendError != null ? transfer.lastSendError : "";
         lastSendAttemptMillis = transfer.lastSendAttemptMillis;
+        sendChunkCount = transfer.sendChunkCount;
+        sendNextChunkIndex = transfer.sendNextChunkIndex;
         synchronized (scanLock) {
             epcs.clear();
             acceptedEpcs.clear();
@@ -317,6 +322,8 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         transfer.isNebimSend = nebimSent;
         transfer.lastSendError = lastSendError;
         transfer.lastSendAttemptMillis = lastSendAttemptMillis;
+        transfer.sendChunkCount = sendChunkCount;
+        transfer.sendNextChunkIndex = sendNextChunkIndex;
         synchronized (scanLock) {
             transfer.epcs.addAll(epcs);
         }
@@ -395,7 +402,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
      * eklenen urunler gitmez. Bu yuzden hata almis transfer sadece tekrar aktarilir.
      */
     private boolean isEditLocked() {
-        return sending || !TextUtils.isEmpty(lastSendError);
+        return sending || !TextUtils.isEmpty(lastSendError) || sendChunkCount > 0;
     }
 
     private void startScanning() {
@@ -1146,6 +1153,8 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
                 sendingDialog.dismiss();
                 nebimSent = true;
                 lastSendError = "";
+                sendChunkCount = 0;
+                sendNextChunkIndex = 0;
                 if (saved != null) {
                     headerId = saved.headerId;
                     lastSendAttemptMillis = saved.lastSendAttemptMillis;
@@ -1167,11 +1176,25 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
                 if (saved != null) {
                     lastSendError = saved.lastSendError;
                     lastSendAttemptMillis = saved.lastSendAttemptMillis;
+                    sendChunkCount = saved.sendChunkCount;
+                    sendNextChunkIndex = saved.sendNextChunkIndex;
                 }
                 if (isFinishing()) {
                     return;
                 }
                 showSendFailedDialog(message);
+            }
+
+            @Override
+            public void onProgress(int chunkIndex, int chunkCount, int retryAttempt) {
+                if (chunkCount <= 1 && retryAttempt == 0) {
+                    return;
+                }
+                sendingDialog.setMessage(retryAttempt > 0
+                        ? getString(R.string.warehouse_transfer_sending_retry,
+                                chunkIndex, chunkCount, retryAttempt)
+                        : getString(R.string.warehouse_transfer_sending_progress,
+                                chunkIndex, chunkCount));
             }
         });
     }

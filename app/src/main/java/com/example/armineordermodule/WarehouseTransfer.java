@@ -30,12 +30,29 @@ public class WarehouseTransfer {
      */
     public String lastSendError = "";
     public long lastSendAttemptMillis;
+    /**
+     * Parcali gonderim ilerlemesi. 0 ise gonderim hic baslamadi. Baslayinca EPC listesi
+     * kilitlenir: sunucu ayni transferGuid'in parcalarini birlestirir ve icerik degisirse 409 doner.
+     */
+    public int sendChunkCount;
+    /** Siradaki gonderilecek parca (1'den baslar). Kopan gonderim buradan devam eder. */
+    public int sendNextChunkIndex;
     /** Transferi olusturan kullanici ({@link AuthPreferences#getOwnerKey}). Store doldurur. */
     public String ownerUserId = "";
     public final List<String> epcs = new ArrayList<>();
 
     public boolean hasSendFailed() {
         return !isNebimSend && lastSendError != null && !lastSendError.isEmpty();
+    }
+
+    /** Parcali gonderim basladi; EPC listesi artik degistirilmemeli. */
+    public boolean isSendStarted() {
+        return !isNebimSend && sendChunkCount > 0;
+    }
+
+    /** Gonderim basarisiz oldu ya da yarida kaldi: okutma ekraninda duzenlenemez. */
+    public boolean isEditLocked() {
+        return hasSendFailed() || isSendStarted();
     }
 
     public int productCount() {
@@ -57,6 +74,8 @@ public class WarehouseTransfer {
         json.put("ownerUserId", ownerUserId != null ? ownerUserId : "");
         json.put("lastSendError", lastSendError != null ? lastSendError : "");
         json.put("lastSendAttemptMillis", lastSendAttemptMillis);
+        json.put("sendChunkCount", sendChunkCount);
+        json.put("sendNextChunkIndex", sendNextChunkIndex);
 
         JSONArray epcsJson = new JSONArray();
         for (String epc : epcs) {
@@ -86,6 +105,8 @@ public class WarehouseTransfer {
         transfer.ownerUserId = json.optString("ownerUserId", "");
         transfer.lastSendError = json.optString("lastSendError", "");
         transfer.lastSendAttemptMillis = json.optLong("lastSendAttemptMillis", 0L);
+        transfer.sendChunkCount = json.optInt("sendChunkCount", 0);
+        transfer.sendNextChunkIndex = json.optInt("sendNextChunkIndex", 0);
 
         JSONArray epcsJson = json.optJSONArray("epcs");
         if (epcsJson != null) {

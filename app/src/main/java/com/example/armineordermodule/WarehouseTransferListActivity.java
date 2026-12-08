@@ -66,7 +66,7 @@ public class WarehouseTransferListActivity extends AppCompatActivity
             Toast.makeText(this, R.string.warehouse_transfer_sent_locked, Toast.LENGTH_LONG).show();
             return;
         }
-        if (transfer.hasSendFailed()) {
+        if (transfer.isEditLocked()) {
             Toast.makeText(this, R.string.warehouse_transfer_failed_locked, Toast.LENGTH_LONG).show();
             return;
         }

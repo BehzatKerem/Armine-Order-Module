@@ -14,11 +14,24 @@ final class ApiHttpClient {
 
     private static final OkHttpClient CLIENT = createClient();
 
+    /**
+     * Buyuk gonderimler (depo transferi) icin: tum EPC'ler tek istekte gider, sunucu
+     * barkod sorgusu ve Nebim cagrisi icin uzun surebilir. Baglanti havuzu CLIENT ile ortaktir.
+     */
+    private static final OkHttpClient LONG_RUNNING_CLIENT = CLIENT.newBuilder()
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build();
+
     private ApiHttpClient() {
     }
 
     static OkHttpClient get() {
         return CLIENT;
+    }
+
+    static OkHttpClient getLongRunning() {
+        return LONG_RUNNING_CLIENT;
     }
 
     private static OkHttpClient createClient() {
