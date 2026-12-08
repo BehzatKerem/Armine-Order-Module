@@ -24,6 +24,8 @@ public class WarehouseTransferListActivity extends AppCompatActivity
     private TextView tvEmptyHint;
     private WarehouseTransferListAdapter adapter;
     private boolean sending;
+    /** Gonderim surerken ekrani kilitleyen, kapatilamayan spinner'li dialog. */
+    private SendingDialog sendingDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,6 +37,7 @@ public class WarehouseTransferListActivity extends AppCompatActivity
         RecyclerView rvTransfers = findViewById(R.id.rvTransfers);
         FloatingActionButton fabNewTransfer = findViewById(R.id.fabNewTransfer);
 
+        sendingDialog = new SendingDialog(this);
         adapter = new WarehouseTransferListAdapter(this);
         rvTransfers.setLayoutManager(new LinearLayoutManager(this));
         rvTransfers.setAdapter(adapter);
@@ -48,6 +51,14 @@ public class WarehouseTransferListActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         refreshTransfers();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (sendingDialog != null) {
+            sendingDialog.dismiss();
+        }
+        super.onDestroy();
     }
 
     private void refreshTransfers() {
@@ -93,7 +104,7 @@ public class WarehouseTransferListActivity extends AppCompatActivity
 
         sending = true;
         adapter.setSendingEnabled(false);
-        Toast.makeText(this, R.string.warehouse_transfer_sending, Toast.LENGTH_SHORT).show();
+        sendingDialog.show(R.string.warehouse_transfer_sending);
         WarehouseTransferSender.send(this, latest, new WarehouseTransferSender.Callback() {
             @Override
             public void onSuccess(WarehouseTransferCreateApiClient.CreateResult result,
@@ -114,11 +125,24 @@ public class WarehouseTransferListActivity extends AppCompatActivity
                                 : getString(R.string.warehouse_transfer_send_failed),
                         Toast.LENGTH_LONG).show();
             }
+
+            @Override
+            public void onProgress(int chunkIndex, int chunkCount, int retryAttempt) {
+                if (chunkCount <= 1 && retryAttempt == 0) {
+                    return;
+                }
+                sendingDialog.setMessage(retryAttempt > 0
+                        ? getString(R.string.warehouse_transfer_sending_retry,
+                                chunkIndex, chunkCount, retryAttempt)
+                        : getString(R.string.warehouse_transfer_sending_progress,
+                                chunkIndex, chunkCount));
+            }
         });
     }
 
     private void finishSending() {
         sending = false;
+        sendingDialog.dismiss();
         if (isFinishing() || isDestroyed()) {
             return;
         }
