@@ -68,7 +68,7 @@ public final class ServerPreferences {
         return !TextUtils.isEmpty(host);
     }
 
-    /** Bosluklari temizler, eksik http:// ekler, sondaki / kaldirir. */
+    /** Bosluklari temizler, eksik https:// ekler, sondaki / kaldirir. */
     public static String normalizeForStorage(String serverUrl) {
         if (serverUrl == null) {
             return "";
@@ -84,7 +84,7 @@ public final class ServerPreferences {
         }
 
         if (!HAS_SCHEME.matcher(cleaned).matches()) {
-            cleaned = "http://" + cleaned;
+            cleaned = "https://" + cleaned;
         }
 
         return cleaned;
