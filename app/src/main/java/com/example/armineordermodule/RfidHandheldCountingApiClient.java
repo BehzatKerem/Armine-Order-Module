@@ -1,5 +1,6 @@
 package com.example.armineordermodule;
 
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -17,8 +18,9 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
- * GET /api/FrogMobileRFIDHandheldCounting/{id}
- * POST /api/FrogMobileRFIDHandheldCounting/Save
+ * GET /api/FrogMobileRFIDHandheldCounting/{sayimKodu}: kod gecerli ve sayim acik mi;
+ *     ad / ofis / depo bilgisini doner (sadece gosterim).
+ * POST /api/FrogMobileRFIDHandheldCounting/Save: okutulan EPC'ler, sayim kodu ile.
  * Authorization: Bearer {token}
  */
 public final class RfidHandheldCountingApiClient {
@@ -176,7 +178,7 @@ public final class RfidHandheldCountingApiClient {
         if (TextUtils.isEmpty(base)) {
             throw new IllegalArgumentException("Empty server url");
         }
-        return base + PATH_PREFIX + countingCode;
+        return base + PATH_PREFIX + Uri.encode(countingCode);
     }
 
     private static String buildSaveUrl(String serverUrl) {
@@ -187,58 +189,47 @@ public final class RfidHandheldCountingApiClient {
         return base + SAVE_PATH;
     }
 
+    /**
+     * Sozlesme: 200 + {"success": true, "data": {countingCode, batchName, officeCode,
+     * warehouseCode}} -> sayim acik. 404 (bulunamadi) / 409 (kapali) + "message" -> hata,
+     * mesaj kullaniciya aynen gosterilir. Sayim ancak 2xx + success:true + data ile gecerli.
+     */
     private static ParsedResponse parseResponse(int httpCode, String body, String countingCode) {
         ParsedResponse parsed = new ParsedResponse();
+        boolean httpOk = httpCode >= 200 && httpCode < 300;
 
-        if (TextUtils.isEmpty(body)) {
-            parsed.success = false;
-            parsed.message = (httpCode >= 200 && httpCode < 300)
-                    ? "Sunucudan bos yanit alindi."
-                    : "Sunucu hatasi (" + httpCode + ")";
+        JSONObject json = null;
+        if (!TextUtils.isEmpty(body)) {
+            try {
+                json = new JSONObject(body);
+            } catch (JSONException ignored) {
+                // JSON degil (proxy/HTML sayfasi vb.)
+            }
+        }
+
+        String message = json != null ? json.optString("message", "").trim() : "";
+        JSONObject data = json != null ? json.optJSONObject("data") : null;
+
+        if (httpOk && json != null && json.optBoolean("success", false) && data != null) {
+            parsed.success = true;
+            parsed.counting = RfidHandheldCounting.fromApiInfo(data, countingCode);
             return parsed;
         }
 
-        try {
-            JSONObject json = new JSONObject(body);
-            parsed.success = json.optBoolean("success", httpCode >= 200 && httpCode < 300);
-            parsed.message = json.optString("message", "");
-
-            if (!parsed.success) {
-                if (TextUtils.isEmpty(parsed.message)) {
-                    parsed.message = "Sayim detaylari alinamadi.";
-                }
-                return parsed;
-            }
-
-            JSONObject data = json.optJSONObject("data");
-            if (data == null) {
-                parsed.success = false;
-                parsed.message = TextUtils.isEmpty(parsed.message)
-                        ? "Sayim detayi bulunamadi."
-                        : parsed.message;
-                return parsed;
-            }
-
-            parsed.counting = RfidHandheldCounting.fromApiData(data, countingCode);
-            if (TextUtils.isEmpty(parsed.counting.countingCode)) {
-                parsed.counting.countingCode = countingCode;
-            }
-            if (parsed.counting.id <= 0) {
-                try {
-                    parsed.counting.id = Integer.parseInt(countingCode);
-                } catch (NumberFormatException ignored) {
-                    // kod sayisal olmayabilir
-                }
-            }
-        } catch (JSONException e) {
-            parsed.success = false;
-            parsed.message = "Sunucu yaniti anlasilamadi.";
+        parsed.success = false;
+        if (!TextUtils.isEmpty(message)) {
+            parsed.message = message;
+        } else if (httpCode == 404) {
+            parsed.message = "Sayim bulunamadi. Kodu kontrol edin.";
+        } else if (httpCode == 409) {
+            parsed.message = "Bu sayim kapatilmis.";
+        } else if (httpOk) {
+            parsed.message = json == null
+                    ? "Sunucu yaniti anlasilamadi."
+                    : "Sayim bilgisi alinamadi.";
+        } else {
+            parsed.message = "Sunucu hatasi (" + httpCode + ")";
         }
-
-        if (!parsed.success && TextUtils.isEmpty(parsed.message)) {
-            parsed.message = "Sayim detaylari alinamadi.";
-        }
-
         return parsed;
     }
 

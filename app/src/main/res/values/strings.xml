@@ -190,9 +190,9 @@
     <string name="rfid_counting_code_required">Sayım kodu girin.</string>
     <string name="rfid_counting_start">Başla</string>
     <string name="rfid_counting_session_required">Oturum geçersiz. Tekrar giriş yapın.</string>
-    <string name="rfid_counting_fetch_failed">Sayım detayları alınamadı.</string>
+    <string name="rfid_counting_fetch_failed">Sayım bilgisi alınamadı.</string>
     <string name="rfid_counting_saved">Sayım detayları kaydedildi</string>
-    <string name="rfid_counting_created">Yeni sayım oluşturuldu</string>
+    <string name="rfid_counting_joined">Sayıma katıldınız</string>
     <string name="rfid_counting_detail_title">Sayım Detayı</string>
     <string name="rfid_counting_detail_meta">Kod: %1$s \u2022 Ofis: %2$s \u2022 Depo: %3$s</string>
     <string name="rfid_counting_detail_summary">%1$d lokasyon \u2022 %2$d kalem \u2022 toplam %3$d adet</string>
@@ -220,6 +220,7 @@
     <string name="rfid_counting_saved_hint">Bu sayım detayları cihazda lokal olarak saklandı.</string>
 
     <string name="rfid_counting_scan_hint">Fiziksel tetik ile etiket okutun. EPC olduğu gibi kaydedilir; parse veya miktar tutulmaz.</string>
+    <string name="rfid_counting_undefined_tag_skipped">Tanımsız etiket (E280…) okundu, sayıma alınmadı.</string>
     <string name="rfid_counting_rfid_connect_failed">RFID okuyucuya bağlanılamadı.</string>
     <string name="rfid_counting_epc_empty_hint">Henüz EPC okutulmadı. RFID tetik ile okutun.</string>
     <string name="rfid_counting_epc_summary">%1$d EPC</string>
@@ -272,6 +273,8 @@
     <string name="server_url_required">Server URL gerekli</string>
     <string name="server_url_invalid">Gecerli adres girin: http(s)://host:port</string>
     <string name="server_url_saved">Server URL kaydedildi</string>
+    <string name="server_device_name">Terminal adı</string>
+    <string name="server_device_name_help">RFID sayımında sunucuya bu ad ile gönderilir (ör. Terminal 1). Boş bırakılırsa cihaz modeli (%1$s) kullanılır.\nCihaz kimliği: %2$s</string>
     <string name="server_rfid_switch_label">RFID</string>
     <string name="server_rfid_switch_help">RFID el terminali ile etiket okuma ozelligini acar/kapatir.</string>
     <string name="server_rfid_enable_warning">RFID\'yi etkinlestirmek icin Kaydet butonuna basmalisiniz</string>

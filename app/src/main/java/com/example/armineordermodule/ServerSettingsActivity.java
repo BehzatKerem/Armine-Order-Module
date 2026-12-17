@@ -26,6 +26,7 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
     private TextInputLayout tilServerUrl;
     private TextInputEditText etServerUrl;
+    private TextInputEditText etDeviceName;
     private SwitchMaterial switchRfid;
     private SwitchMaterial switchTriggerMode;
     private boolean initialRfidEnabled;
@@ -51,6 +52,12 @@ public class ServerSettingsActivity extends AppCompatActivity {
         MaterialButton btnSave = findViewById(R.id.btnSaveServerUrl);
 
         etServerUrl.setText(ServerPreferences.getServerUrl(this));
+        etDeviceName = findViewById(R.id.etDeviceName);
+        etDeviceName.setText(DevicePreferences.getCustomDeviceName(this));
+        TextView tvDeviceNameHelp = findViewById(R.id.tvDeviceNameHelp);
+        String deviceId = DevicePreferences.getDeviceId(this);
+        tvDeviceNameHelp.setText(getString(R.string.server_device_name_help,
+                android.os.Build.MODEL, TextUtils.isEmpty(deviceId) ? "-" : deviceId));
         initialRfidEnabled = RfidPreferences.isRfidEnabled(this);
         switchRfid.setChecked(initialRfidEnabled);
         switchTriggerMode.setChecked(RfidPreferences.isPressAndHoldMode(this));
@@ -126,6 +133,9 @@ public class ServerSettingsActivity extends AppCompatActivity {
         String normalized = ServerPreferences.normalizeForStorage(serverUrl);
         ServerPreferences.saveServerUrl(this, normalized);
         etServerUrl.setText(normalized);
+
+        DevicePreferences.setCustomDeviceName(this, etDeviceName.getText() != null
+                ? etDeviceName.getText().toString() : "");
 
         boolean rfidEnabled = switchRfid.isChecked();
         RfidPreferences.setRfidEnabled(this, rfidEnabled);

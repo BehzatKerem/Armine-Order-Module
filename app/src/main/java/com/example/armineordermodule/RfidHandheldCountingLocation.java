@@ -10,21 +10,19 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/** RFID el terminali sayimindaki lokasyon. API + lokal eklenenler. */
+/** RFID el terminali sayiminda, terminalde olusturulan lokasyon. */
 public class RfidHandheldCountingLocation {
 
-    /** Lokal tanimlayici (yeni lokasyonlarda UUID; API lokasyonlarinda kararli guid). */
+    /** Kodlanmamis (fabrika cikisi) etiketlerin EPC oneki. Bu etiketler sayima alinmaz. */
+    private static final String UNDEFINED_TAG_PREFIX = "E280";
+
+    /** Terminalde uretilen UUID. Sunucu lokasyonu bununla tanir. */
     public String localGuid = "";
-    public int id;
-    public int locationId;
     public String locationName = "";
-    public int itemCount;
-    public int totalQuantity;
-    /** API'den gelen barkod/miktar satirlari. */
-    public final List<RfidHandheldCountingItem> items = new ArrayList<>();
     /** El terminalinde okutulan ham EPC listesi (parse / miktar yok). */
     public final List<String> epcs = new ArrayList<>();
     /** Bu lokasyonda API'ye basariyla gonderilmis EPC'ler. */
@@ -38,13 +36,13 @@ public class RfidHandheldCountingLocation {
         RfidHandheldCountingLocation location = new RfidHandheldCountingLocation();
         location.localGuid = UUID.randomUUID().toString();
         location.locationName = locationName != null ? locationName.trim() : "";
-        location.locationId = 0;
-        location.id = 0;
         return location;
     }
 
-    public boolean isLocalOnly() {
-        return locationId <= 0 && id <= 0;
+    /** E280... ile baslayan kodlanmamis etiket mi (sayima alinmaz, gonderilmez). */
+    public static boolean isUndefinedTag(String epc) {
+        return epc != null
+                && epc.trim().toUpperCase(Locale.ROOT).startsWith(UNDEFINED_TAG_PREFIX);
     }
 
     public int scannedEpcCount() {
@@ -87,25 +85,18 @@ public class RfidHandheldCountingLocation {
     static RfidHandheldCountingLocation fromJson(JSONObject locJson) throws JSONException {
         RfidHandheldCountingLocation location = new RfidHandheldCountingLocation();
         location.localGuid = locJson.optString("localGuid", "");
-        location.id = locJson.optInt("id", 0);
-        location.locationId = locJson.optInt("locationId", 0);
         location.locationName = locJson.optString("locationName", "");
-        location.itemCount = locJson.optInt("itemCount", 0);
-        location.totalQuantity = locJson.optInt("totalQuantity", 0);
-
         if (TextUtils.isEmpty(location.localGuid)) {
-            if (location.locationId > 0) {
-                location.localGuid = "api-loc-" + location.locationId;
-            } else {
-                location.localGuid = UUID.randomUUID().toString();
-            }
+            location.localGuid = UUID.randomUUID().toString();
         }
 
+        // Eski kayitlarda kalmis E280... etiketleri burada elenir; sayima ve gonderime girmez.
         JSONArray epcsJson = locJson.optJSONArray("epcs");
         if (epcsJson != null) {
             for (int e = 0; e < epcsJson.length(); e++) {
                 String epc = epcsJson.optString(e, "");
-                if (!TextUtils.isEmpty(epc) && !location.epcs.contains(epc)) {
+                if (!TextUtils.isEmpty(epc) && !isUndefinedTag(epc)
+                        && !location.epcs.contains(epc)) {
                     location.epcs.add(epc);
                 }
             }
@@ -115,26 +106,9 @@ public class RfidHandheldCountingLocation {
         if (sentEpcsJson != null) {
             for (int e = 0; e < sentEpcsJson.length(); e++) {
                 String epc = sentEpcsJson.optString(e, "");
-                if (!TextUtils.isEmpty(epc)) {
+                if (!TextUtils.isEmpty(epc) && !isUndefinedTag(epc)) {
                     location.sentEpcs.add(epc);
                 }
-            }
-        }
-
-        JSONArray itemsJson = locJson.optJSONArray("items");
-        if (itemsJson != null) {
-            for (int j = 0; j < itemsJson.length(); j++) {
-                JSONObject itemJson = itemsJson.optJSONObject(j);
-                if (itemJson == null) {
-                    continue;
-                }
-                String barcode = itemJson.optString("barcode", "");
-                int qty = itemJson.optInt("quantity", 0);
-                if (TextUtils.isEmpty(barcode)) {
-                    continue;
-                }
-                location.items.add(new RfidHandheldCountingItem(
-                        itemJson.optInt("id", 0), barcode, qty));
             }
         }
         return location;
@@ -143,11 +117,7 @@ public class RfidHandheldCountingLocation {
     JSONObject toJson() throws JSONException {
         JSONObject locJson = new JSONObject();
         locJson.put("localGuid", localGuid != null ? localGuid : "");
-        locJson.put("id", id);
-        locJson.put("locationId", locationId);
         locJson.put("locationName", locationName != null ? locationName : "");
-        locJson.put("itemCount", itemCount);
-        locJson.put("totalQuantity", totalQuantity);
 
         JSONArray epcsJson = new JSONArray();
         for (String epc : epcs) {
@@ -164,16 +134,6 @@ public class RfidHandheldCountingLocation {
             }
         }
         locJson.put("sentEpcs", sentEpcsJson);
-
-        JSONArray itemsJson = new JSONArray();
-        for (RfidHandheldCountingItem item : items) {
-            JSONObject itemJson = new JSONObject();
-            itemJson.put("id", item.id);
-            itemJson.put("barcode", item.barcode);
-            itemJson.put("quantity", item.quantity);
-            itemsJson.put(itemJson);
-        }
-        locJson.put("items", itemsJson);
         return locJson;
     }
 }

@@ -41,7 +41,12 @@ public final class RfidHandheldCountingSendChunker {
         }
     }
 
-    public static Chunk takeNext(RfidHandheldCounting counting) throws JSONException {
+    /**
+     * @param deviceId   bu terminalin ANDROID_ID'si ({@link DevicePreferences#getDeviceId})
+     * @param deviceName ayarlardaki terminal adi ({@link DevicePreferences#getDeviceName})
+     */
+    public static Chunk takeNext(RfidHandheldCounting counting, String deviceId,
+                                 String deviceName) throws JSONException {
         if (counting == null) {
             return null;
         }
@@ -82,17 +87,13 @@ public final class RfidHandheldCountingSendChunker {
 
         JSONObject json = new JSONObject();
         json.put("CountingCode", counting.countingCode);
-        json.put("Id", counting.id);
+        json.put("DeviceId", deviceId != null ? deviceId : "");
+        json.put("DeviceName", deviceName != null ? deviceName : "");
         json.put("TransferGuid", counting.sendTransferGuid);
         json.put("ChunkIndex", chunkIndex);
         json.put("ChunkCount", chunkCount);
         json.put("IsLastChunk", lastChunk);
         json.put("EpcCount", epcCount);
-        json.put("BatchGuid", counting.batchGuid);
-        json.put("BatchName", counting.batchName);
-        json.put("OfficeCode", counting.officeCode);
-        json.put("WareHouseCode", counting.warehouseCode);
-        json.put("DatabaseName", counting.databaseName);
 
         JSONArray locationsJson = new JSONArray();
         for (RfidHandheldCountingLocation location : counting.locations) {
@@ -102,7 +103,6 @@ public final class RfidHandheldCountingSendChunker {
             }
             JSONObject locJson = new JSONObject();
             locJson.put("LocalGuid", location.localGuid);
-            locJson.put("LocationId", location.locationId);
             locJson.put("LocationName", location.locationName);
             JSONArray epcsJson = new JSONArray();
             for (String epc : locEpcs) {

@@ -15,7 +15,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * GET /api/FrogMobileRFIDHandheldCounting/{id} donus modeli + lokal okutma verisi.
+ * Web panelden acilan RFID sayimina bu terminalin katilimi.
+ * Sunucudan sadece sayim bilgisi (ad, ofis, depo) alinir ve gosterilir; lokasyonlar ve
+ * EPC'ler terminalde olusur ve sunucuya sayim kodu ile gonderilir.
  */
 public class RfidHandheldCounting {
 
@@ -24,20 +26,10 @@ public class RfidHandheldCounting {
     public static final String STATUS_SENT = "SENT";
 
     public String countingCode = "";
-    public int id;
-    public String batchGuid = "";
+    /** Sadece gosterim icin (GET yanitindan). Sunucuya geri gonderilmez. */
     public String batchName = "";
     public String officeCode = "";
     public String warehouseCode = "";
-    public String databaseName = "";
-    public String countCreatedAt = "";
-    public String userId = "";
-    public String userEmail = "";
-    public int locationCount;
-    public int itemCount;
-    public int totalQuantity;
-    public String createdDate = "";
-    public boolean isNebimSend;
     public String status = STATUS_DRAFT;
     public long fetchedAtMillis;
     /** Ayni aktarim oturumundaki parcalari sunucuda birlestirmek icin. */
@@ -50,16 +42,6 @@ public class RfidHandheldCounting {
     public final List<RfidHandheldCountingLocation> locations = new ArrayList<>();
 
     public RfidHandheldCounting() {
-    }
-
-    /** API olmadan, sadece kod ile yeni bos lokal sayim olusturur. */
-    public static RfidHandheldCounting createLocal(String countingCode) {
-        RfidHandheldCounting c = new RfidHandheldCounting();
-        c.countingCode = countingCode != null ? countingCode.trim() : "";
-        c.batchName = countingCode != null ? countingCode.trim() : "";
-        c.status = STATUS_DRAFT;
-        c.fetchedAtMillis = System.currentTimeMillis();
-        return c;
     }
 
     public RfidHandheldCountingLocation findLocationByGuid(String localGuid) {
@@ -189,109 +171,37 @@ public class RfidHandheldCounting {
         }
     }
 
-    public static RfidHandheldCounting fromApiData(JSONObject data, String countingCode)
-            throws JSONException {
-        if (data == null) {
-            throw new JSONException("data null");
-        }
+    /**
+     * GET /api/FrogMobileRFIDHandheldCounting/{kod} yanitindaki "data" ile yeni, bos
+     * (lokasyonsuz) bir lokal sayim olusturur.
+     */
+    public static RfidHandheldCounting fromApiInfo(JSONObject data, String countingCode) {
         RfidHandheldCounting counting = new RfidHandheldCounting();
-        counting.countingCode = countingCode != null ? countingCode : "";
-        counting.id = data.optInt("id", 0);
-        counting.batchGuid = data.optString("batchGuid", "");
-        counting.batchName = data.optString("batchName", "");
-        counting.officeCode = data.optString("officeCode", "");
-        counting.warehouseCode = data.optString("warehouseCode", "");
-        counting.databaseName = data.optString("databaseName", "");
-        counting.countCreatedAt = data.optString("countCreatedAt", "");
-        counting.userId = data.optString("userId", "");
-        counting.userEmail = data.optString("userEmail", "");
-        counting.locationCount = data.optInt("locationCount", 0);
-        counting.itemCount = data.optInt("itemCount", 0);
-        counting.totalQuantity = data.optInt("totalQuantity", 0);
-        counting.createdDate = data.optString("createdDate", "");
-        counting.isNebimSend = data.optBoolean("isNebimSend", false);
-        counting.status = data.optString("status", STATUS_DRAFT);
+        String code = countingCode != null ? countingCode.trim() : "";
+        if (data != null) {
+            String apiCode = data.optString("countingCode", "").trim();
+            if (!TextUtils.isEmpty(apiCode)) {
+                code = apiCode;
+            }
+            counting.batchName = data.optString("batchName", "").trim();
+            counting.officeCode = data.optString("officeCode", "").trim();
+            counting.warehouseCode = data.optString("warehouseCode", "").trim();
+        }
+        counting.countingCode = code;
+        if (TextUtils.isEmpty(counting.batchName)) {
+            counting.batchName = code;
+        }
+        counting.status = STATUS_DRAFT;
         counting.fetchedAtMillis = System.currentTimeMillis();
-
-        JSONArray locationsJson = data.optJSONArray("locations");
-        if (locationsJson != null) {
-            for (int i = 0; i < locationsJson.length(); i++) {
-                JSONObject locJson = locationsJson.optJSONObject(i);
-                if (locJson != null) {
-                    counting.locations.add(RfidHandheldCountingLocation.fromJson(locJson));
-                }
-            }
-        }
-
-        if (counting.locationCount <= 0) {
-            counting.locationCount = counting.locations.size();
-        }
         return counting;
-    }
-
-    /** API'den tekrar cekildiginde lokal EPC ve kullanici ekledigi lokasyonlari korur. */
-    public static void mergeLocalData(RfidHandheldCounting existing, RfidHandheldCounting fresh) {
-        if (existing == null || fresh == null) {
-            return;
-        }
-        fresh.status = !TextUtils.isEmpty(existing.status) ? existing.status : STATUS_DRAFT;
-        fresh.sendTransferGuid = existing.sendTransferGuid;
-        fresh.sendChunkCount = existing.sendChunkCount;
-        fresh.sendNextChunkIndex = existing.sendNextChunkIndex;
-        fresh.sendRemainingHash = existing.sendRemainingHash;
-
-        List<RfidHandheldCountingLocation> merged = new ArrayList<>();
-        for (RfidHandheldCountingLocation apiLoc : fresh.locations) {
-            RfidHandheldCountingLocation old = findByLocationId(existing.locations, apiLoc.locationId);
-            if (old != null) {
-                apiLoc.localGuid = old.localGuid;
-                apiLoc.epcs.clear();
-                apiLoc.epcs.addAll(old.epcs);
-                apiLoc.sentEpcs.clear();
-                apiLoc.sentEpcs.addAll(old.sentEpcs);
-            }
-            merged.add(apiLoc);
-        }
-        for (RfidHandheldCountingLocation oldLoc : existing.locations) {
-            if (oldLoc.isLocalOnly()) {
-                merged.add(oldLoc);
-            }
-        }
-        fresh.locations.clear();
-        fresh.locations.addAll(merged);
-        fresh.locationCount = fresh.locations.size();
-    }
-
-    private static RfidHandheldCountingLocation findByLocationId(
-            List<RfidHandheldCountingLocation> list, int locationId) {
-        if (locationId <= 0) {
-            return null;
-        }
-        for (RfidHandheldCountingLocation loc : list) {
-            if (loc.locationId == locationId) {
-                return loc;
-            }
-        }
-        return null;
     }
 
     public JSONObject toStorageJson() throws JSONException {
         JSONObject json = new JSONObject();
         json.put("countingCode", countingCode);
-        json.put("id", id);
-        json.put("batchGuid", batchGuid);
         json.put("batchName", batchName);
         json.put("officeCode", officeCode);
         json.put("warehouseCode", warehouseCode);
-        json.put("databaseName", databaseName);
-        json.put("countCreatedAt", countCreatedAt);
-        json.put("userId", userId);
-        json.put("userEmail", userEmail);
-        json.put("locationCount", locationCount);
-        json.put("itemCount", itemCount);
-        json.put("totalQuantity", totalQuantity);
-        json.put("createdDate", createdDate);
-        json.put("isNebimSend", isNebimSend);
         json.put("status", status != null ? status : STATUS_DRAFT);
         json.put("fetchedAtMillis", fetchedAtMillis);
         json.put("sendTransferGuid", sendTransferGuid != null ? sendTransferGuid : "");
@@ -307,53 +217,32 @@ public class RfidHandheldCounting {
         return json;
     }
 
-    /** Gonderim icin govde (endpoint hazir olunca kullanilacak). */
-    public JSONObject toSendJson() throws JSONException {
-        JSONObject json = new JSONObject();
-        json.put("CountingCode", countingCode);
-        json.put("BatchGuid", batchGuid);
-        json.put("BatchName", batchName);
-        json.put("OfficeCode", officeCode);
-        json.put("WareHouseCode", warehouseCode);
-        json.put("DatabaseName", databaseName);
-        json.put("Status", status);
-
-        JSONArray locationsJson = new JSONArray();
-        for (RfidHandheldCountingLocation location : locations) {
-            JSONObject locJson = new JSONObject();
-            locJson.put("LocalGuid", location.localGuid);
-            locJson.put("LocationId", location.locationId);
-            locJson.put("LocationName", location.locationName);
-            JSONArray epcsJson = new JSONArray();
-            for (String epc : location.epcs) {
-                if (epc != null && !epc.isEmpty()) {
-                    epcsJson.put(epc);
-                }
-            }
-            locJson.put("Epcs", epcsJson);
-            locationsJson.put(locJson);
-        }
-        json.put("Locations", locationsJson);
-        return json;
-    }
-
     static RfidHandheldCounting fromStorageJson(JSONObject json) throws JSONException {
+        RfidHandheldCounting counting = new RfidHandheldCounting();
         String code = json.optString("countingCode", "");
         if (TextUtils.isEmpty(code)) {
             code = String.valueOf(json.optInt("id", 0));
         }
-        RfidHandheldCounting counting = fromApiData(json, code);
-        long storedFetchedAt = json.optLong("fetchedAtMillis", 0L);
-        if (storedFetchedAt > 0L) {
-            counting.fetchedAtMillis = storedFetchedAt;
-        }
-        if (json.has("status")) {
-            counting.status = json.optString("status", STATUS_DRAFT);
-        }
+        counting.countingCode = code;
+        counting.batchName = json.optString("batchName", "");
+        counting.officeCode = json.optString("officeCode", "");
+        counting.warehouseCode = json.optString("warehouseCode", "");
+        counting.status = json.optString("status", STATUS_DRAFT);
+        counting.fetchedAtMillis = json.optLong("fetchedAtMillis", 0L);
         counting.sendTransferGuid = json.optString("sendTransferGuid", "");
         counting.sendChunkCount = json.optInt("sendChunkCount", 0);
         counting.sendNextChunkIndex = json.optInt("sendNextChunkIndex", 0);
         counting.sendRemainingHash = json.optString("sendRemainingHash", "");
+
+        JSONArray locationsJson = json.optJSONArray("locations");
+        if (locationsJson != null) {
+            for (int i = 0; i < locationsJson.length(); i++) {
+                JSONObject locJson = locationsJson.optJSONObject(i);
+                if (locJson != null) {
+                    counting.locations.add(RfidHandheldCountingLocation.fromJson(locJson));
+                }
+            }
+        }
         return counting;
     }
 }

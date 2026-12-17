@@ -183,7 +183,8 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
 
             String name = !TextUtils.isEmpty(location.locationName)
                     ? location.locationName
-                    : getString(R.string.rfid_counting_location_unnamed, location.locationId);
+                    : getString(R.string.rfid_counting_location_unnamed,
+                            counting.locations.indexOf(location) + 1);
             tvName.setText(name);
             tvMeta.setText(getString(
                     R.string.rfid_counting_location_epc_meta, location.scannedEpcCount()));
@@ -221,7 +222,6 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
             }
             RfidHandheldCountingLocation location = RfidHandheldCountingLocation.createLocal(name);
             counting.locations.add(location);
-            counting.locationCount = counting.locations.size();
             RfidHandheldCountingStore.upsert(this, counting);
             renderAll();
             dialog.dismiss();
@@ -278,7 +278,6 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
                 break;
             }
         }
-        counting.locationCount = counting.locations.size();
         RfidHandheldCountingStore.upsert(this, counting);
         renderAll();
     }
@@ -327,7 +326,8 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
         final RfidHandheldCountingSendChunker.Chunk chunk;
         try {
             // Sadece önizleme: parça indeksini ilerletmez; gönderim başlayınca aynı parça ile devam eder.
-            chunk = RfidHandheldCountingSendChunker.takeNext(counting);
+            chunk = RfidHandheldCountingSendChunker.takeNext(counting,
+                    DevicePreferences.getDeviceId(this), DevicePreferences.getDeviceName(this));
         } catch (JSONException e) {
             showError(getString(R.string.rfid_counting_json_error));
             return;
@@ -424,7 +424,8 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
 
         final RfidHandheldCountingSendChunker.Chunk chunk;
         try {
-            chunk = RfidHandheldCountingSendChunker.takeNext(counting);
+            chunk = RfidHandheldCountingSendChunker.takeNext(counting,
+                    DevicePreferences.getDeviceId(this), DevicePreferences.getDeviceName(this));
         } catch (JSONException e) {
             failSend(getString(R.string.rfid_counting_json_error));
             return;

@@ -21,7 +21,8 @@ import com.google.android.material.textfield.TextInputEditText;
 
 /**
  * RFID Sayim baslangic: sayim kodunu okut / gir.
- * API'ye gitmez; lokal kayit varsa direk acar, yoksa yeni bos sayim olusturur.
+ * Bu kodla cihazda kayit varsa direk acar. Yoksa kodu sunucuda dogrular (GET); sayim acik ise
+ * ad / ofis / depo bilgisiyle bos bir lokal sayim olusturur, degilse sunucunun mesajini gosterir.
  */
 public class RfidHandheldCountingStartActivity extends AppCompatActivity {
 
@@ -33,6 +34,8 @@ public class RfidHandheldCountingStartActivity extends AppCompatActivity {
     private TextInputEditText etCountingCode;
     private TextView tvCountingError;
     private MaterialButton btnStartCounting;
+    private View progressCounting;
+    private boolean isVerifying = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,11 +47,8 @@ public class RfidHandheldCountingStartActivity extends AppCompatActivity {
         tvCountingError = findViewById(R.id.tvCountingError);
         btnStartCounting = findViewById(R.id.btnStartCounting);
 
-        // ProgressBar artik kullanilmiyor; gizle
-        View progress = findViewById(R.id.progressCounting);
-        if (progress != null) {
-            progress.setVisibility(View.GONE);
-        }
+        progressCounting = findViewById(R.id.progressCounting);
+        progressCounting.setVisibility(View.GONE);
 
         btnBack.setOnClickListener(v -> finish());
         btnStartCounting.setOnClickListener(v -> openOrCreate());
@@ -118,16 +118,74 @@ public class RfidHandheldCountingStartActivity extends AppCompatActivity {
             return;
         }
 
-        // Lokal kayit varsa ac, yoksa yeni bos sayim olustur
-        RfidHandheldCounting counting = RfidHandheldCountingStore.findByCode(this, code);
-        if (counting == null) {
-            counting = RfidHandheldCounting.createLocal(code);
-            RfidHandheldCountingStore.upsert(this, counting);
-            Toast.makeText(this, R.string.rfid_counting_created, Toast.LENGTH_SHORT).show();
+        if (isVerifying) {
+            return;
         }
 
+        // Bu kodla cihazda yarim kalmis sayim varsa sunucuya sormadan ac (okutulan veri kaybolmasin;
+        // gonderim sirasinda sunucu kapali/gecersiz sayimi zaten reddeder).
+        RfidHandheldCounting existing = RfidHandheldCountingStore.findByCode(this, code);
+        if (existing != null) {
+            openDetail(existing.countingCode);
+            return;
+        }
+
+        String serverUrl = ServerPreferences.getServerUrl(this);
+        if (TextUtils.isEmpty(serverUrl)) {
+            showError(getString(R.string.server_url_required));
+            return;
+        }
+        String token = AuthPreferences.getToken(this);
+        if (TextUtils.isEmpty(token) || !AuthPreferences.hasValidSession(this)) {
+            showError(getString(R.string.rfid_counting_session_required));
+            return;
+        }
+
+        setVerifying(true);
+        RfidHandheldCountingApiClient.fetchByCode(serverUrl, token, code,
+                new RfidHandheldCountingApiClient.CallbackResult() {
+                    @Override
+                    public void onSuccess(RfidHandheldCounting counting) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        setVerifying(false);
+                        // Sunucu kodu farkli yazimla donebilir; ayni sayim cihazda varsa onu ac.
+                        RfidHandheldCounting local = RfidHandheldCountingStore.findByCode(
+                                RfidHandheldCountingStartActivity.this, counting.countingCode);
+                        if (local == null) {
+                            RfidHandheldCountingStore.upsert(
+                                    RfidHandheldCountingStartActivity.this, counting);
+                            Toast.makeText(RfidHandheldCountingStartActivity.this,
+                                    R.string.rfid_counting_joined, Toast.LENGTH_SHORT).show();
+                        }
+                        openDetail(counting.countingCode);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        setVerifying(false);
+                        showError(TextUtils.isEmpty(message)
+                                ? getString(R.string.rfid_counting_fetch_failed) : message);
+                        etCountingCode.requestFocus();
+                        etCountingCode.selectAll();
+                    }
+                });
+    }
+
+    private void setVerifying(boolean verifying) {
+        isVerifying = verifying;
+        progressCounting.setVisibility(verifying ? View.VISIBLE : View.GONE);
+        btnStartCounting.setEnabled(!verifying);
+        etCountingCode.setEnabled(!verifying);
+    }
+
+    private void openDetail(String countingCode) {
         Intent intent = new Intent(this, RfidHandheldCountingDetailActivity.class);
-        intent.putExtra(RfidHandheldCountingDetailActivity.EXTRA_COUNTING_CODE, counting.countingCode);
+        intent.putExtra(RfidHandheldCountingDetailActivity.EXTRA_COUNTING_CODE, countingCode);
         startActivity(intent);
         finish();
     }

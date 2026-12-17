@@ -56,8 +56,7 @@ public final class RfidHandheldCountingStore {
             return null;
         }
         for (RfidHandheldCounting counting : getAll(context)) {
-            if (countingCode.equals(counting.countingCode)
-                    || countingCode.equals(String.valueOf(counting.id))) {
+            if (countingCode.equals(counting.countingCode)) {
                 return counting;
             }
         }
@@ -74,8 +73,7 @@ public final class RfidHandheldCountingStore {
             RfidHandheldCounting existing = list.get(i);
             boolean sameCode = !TextUtils.isEmpty(counting.countingCode)
                     && counting.countingCode.equals(existing.countingCode);
-            boolean sameId = counting.id > 0 && counting.id == existing.id;
-            if (sameCode || sameId) {
+            if (sameCode) {
                 list.set(i, counting);
                 replaced = true;
                 break;
@@ -94,8 +92,7 @@ public final class RfidHandheldCountingStore {
         List<RfidHandheldCounting> list = getAll(context);
         for (int i = 0; i < list.size(); i++) {
             RfidHandheldCounting existing = list.get(i);
-            if (countingCode.equals(existing.countingCode)
-                    || countingCode.equals(String.valueOf(existing.id))) {
+            if (countingCode.equals(existing.countingCode)) {
                 list.remove(i);
                 break;
             }

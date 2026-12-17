@@ -2,6 +2,8 @@ package com.example.armineordermodule;
 
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
@@ -48,8 +50,40 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
 
     private final Object scanLock = new Object();
     private final Set<String> acceptedEpcs = new LinkedHashSet<>();
+    /** Tanimsiz etiket uyarisi her okumada degil, en fazla bu aralikta bir gosterilir. */
+    private static final long UNDEFINED_TAG_WARNING_THROTTLE_MS = 2000L;
+    private long lastUndefinedTagWarningAtMs = 0L;
     private boolean isScanning = false;
     private boolean fabExpanded = false;
+
+    /**
+     * Okutma sirasinda otomatik kayit araligi. Uygulama coker / batarya biterse en fazla
+     * bu kadar suredeki okumalar kaybolur. Sadece yeni EPC geldiyse yazar.
+     */
+    private static final long AUTOSAVE_INTERVAL_MS = 5000L;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    /** Son kayittan beri yeni EPC eklendi mi (sadece ana thread). */
+    private boolean unsavedChanges = false;
+    /**
+     * Liste her okumada degil, en fazla bu aralikta bir cizilir (docs/chainway-rfid.md:
+     * arayuz 200-500 ms'de bir toplu guncellenir). Dolu rafta saniyede yuzlerce EPC gelebilir.
+     */
+    private static final long RENDER_BATCH_MS = 300L;
+    /** Bekleyen toplu cizim var mi (sadece ana thread). */
+    private boolean renderPending = false;
+    private final Runnable batchedRenderRunnable = () -> {
+        renderPending = false;
+        renderEpcs();
+    };
+    private final Runnable autosaveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (unsavedChanges) {
+                persistQuietly();
+            }
+            uiHandler.postDelayed(this, AUTOSAVE_INTERVAL_MS);
+        }
+    };
 
     private boolean cancelScanMode = false;
     private AlertDialog cancelScanDialog;
@@ -104,6 +138,8 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateRfidUi();
+        uiHandler.removeCallbacks(autosaveRunnable);
+        uiHandler.postDelayed(autosaveRunnable, AUTOSAVE_INTERVAL_MS);
         if (RfidPreferences.isRfidEnabled(this) && !RfidConnectionManager.isConnected()) {
             RfidConnectionManager.autoReconnectIfNeededAsync(result -> {
                 updateRfidUi();
@@ -113,12 +149,14 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        uiHandler.removeCallbacks(autosaveRunnable);
         persistQuietly();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null);
         dismissCancelScanDialog(false);
         if (isScanning) {
             RfidConnectionManager.stopInventoryAsync(null);
@@ -230,6 +268,10 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
         if (normalized.isEmpty()) {
             return false;
         }
+        if (RfidHandheldCountingLocation.isUndefinedTag(normalized)) {
+            warnUndefinedTag();
+            return false;
+        }
 
         synchronized (scanLock) {
             if (cancelScanMode || acceptedEpcs.contains(normalized)) {
@@ -249,11 +291,27 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
             RfidConnectionManager.playBeep();
             if (!location.epcs.contains(normalized)) {
                 location.epcs.add(normalized);
+                unsavedChanges = true;
             }
-            renderEpcs();
+            scheduleRender();
             clearError();
         });
         return false;
+    }
+
+    /**
+     * Okuyucu thread'inden: E280... (kodlanmamis) etiket okundu, sayima alinmadi. Ortamda bu
+     * etiketten cok olabilir; sessizdir (bip yok) ve hata satiri seyrek guncellenir.
+     */
+    private void warnUndefinedTag() {
+        long now = System.currentTimeMillis();
+        synchronized (scanLock) {
+            if (now - lastUndefinedTagWarningAtMs < UNDEFINED_TAG_WARNING_THROTTLE_MS) {
+                return;
+            }
+            lastUndefinedTagWarningAtMs = now;
+        }
+        runOnUiThread(() -> showError(getString(R.string.rfid_counting_undefined_tag_skipped)));
     }
 
     /** Iptal modalinda okunan EPC modal listesine eklenir (ana listeden henuz silinmez). */
@@ -450,6 +508,15 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
         tvTotalEpcCount.setText(getString(R.string.rfid_counting_total_epc_footer, location.epcs.size()));
     }
 
+    /** Okuma sirasinda listeyi toplu ciz; ilk EPC'den en gec RENDER_BATCH_MS sonra gorunur. */
+    private void scheduleRender() {
+        if (renderPending) {
+            return;
+        }
+        renderPending = true;
+        uiHandler.postDelayed(batchedRenderRunnable, RENDER_BATCH_MS);
+    }
+
     private void persistQuietly() {
         if (counting == null || location == null) {
             return;
@@ -460,6 +527,7 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
         }
         counting.refreshStatusAfterScanChange();
         RfidHandheldCountingStore.upsert(this, counting);
+        unsavedChanges = false;
     }
 
     private void updateRfidUi() {
