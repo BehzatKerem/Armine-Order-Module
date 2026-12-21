@@ -268,7 +268,7 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
         if (normalized.isEmpty()) {
             return false;
         }
-        if (RfidHandheldCountingLocation.isUndefinedTag(normalized)) {
+        if (!RfidHandheldCountingLocation.isCountableEpc(normalized)) {
             warnUndefinedTag();
             return false;
         }
@@ -300,7 +300,7 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
     }
 
     /**
-     * Okuyucu thread'inden: E280... (kodlanmamis) etiket okundu, sayima alinmadi. Ortamda bu
+     * Okuyucu thread'inden: tanimsiz etiket (E280... vb.) okundu, sayima alinmadi. Ortamda bu
      * etiketten cok olabilir; sessizdir (bip yok) ve hata satiri seyrek guncellenir.
      */
     private void warnUndefinedTag() {

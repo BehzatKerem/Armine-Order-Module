@@ -95,7 +95,31 @@ public final class EpcBarcodeGrouping {
     }
 
     /**
+     * Urun etiketi mi: tam {@value #EPC_LENGTH} hane ve tamami rakam (13 hane barkod + 11 hane
+     * seri no). Ulke oneki aranmaz; yurt disi barkodlu urunler de (ör. 40..., 80...) gecer.
+     * E280... gibi harf iceren kodlanmamis etiketler ve uzunlugu farkli olanlar gecmez.
+     */
+    public static boolean isProductEpc(String epc) {
+        if (epc == null || epc.length() != EPC_LENGTH) {
+            return false;
+        }
+        for (int i = 0; i < epc.length(); i++) {
+            char c = epc.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** {@link #isProductEpc} ise ilk {@value #BARCODE_LENGTH} hane (barkod), degilse null. */
+    public static String extractProductBarcode(String epc) {
+        return isProductEpc(epc) ? epc.substring(0, BARCODE_LENGTH) : null;
+    }
+
+    /**
      * EPC gecersiz/kisa ise veya {@value #ACCEPTED_EPC_PREFIX} ile baslamiyorsa null doner.
+     * Depo transferi ve RFID sayim bunun yerine {@link #extractProductBarcode} kullanir.
      */
     public static String extractBarcode(String epc) {
         if (epc == null || epc.length() < BARCODE_LENGTH) {

@@ -447,7 +447,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
             return false;
         }
 
-        String barcode = EpcBarcodeGrouping.extractBarcode(normalized);
+        String barcode = EpcBarcodeGrouping.extractProductBarcode(normalized);
         String rejectMessage;
         synchronized (scanLock) {
             if (acceptedEpcs.contains(normalized)) {
@@ -568,20 +568,11 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
     }
 
     /**
-     * Gecerli urun etiketi: 24 hane, tamami rakam, 868 ile baslar (barkod + seri no).
+     * Gecerli urun etiketi: 24 hane, tamami rakam (barkod + seri no). Ulke oneki aranmaz.
      * E280... gibi kodlanmamis fabrika etiketleri ve diger her sey tanimsizdir, listeye girmez.
      */
     private static boolean isDefinedTag(String epc) {
-        if (epc == null || epc.length() != EpcBarcodeGrouping.EPC_LENGTH) {
-            return false;
-        }
-        for (int i = 0; i < epc.length(); i++) {
-            char c = epc.charAt(i);
-            if (c < '0' || c > '9') {
-                return false;
-            }
-        }
-        return EpcBarcodeGrouping.extractBarcode(epc) != null;
+        return EpcBarcodeGrouping.isProductEpc(epc);
     }
 
     /**
@@ -724,7 +715,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
             Iterator<String> it = epcs.iterator();
             while (it.hasNext()) {
                 String epc = it.next();
-                if (barcode.equals(EpcBarcodeGrouping.extractBarcode(epc))) {
+                if (barcode.equals(EpcBarcodeGrouping.extractProductBarcode(epc))) {
                     it.remove();
                     acceptedEpcs.remove(epc);
                     removed++;
@@ -737,7 +728,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         boolean cancelListChanged = false;
         Iterator<String> pending = pendingCancelEpcs.iterator();
         while (pending.hasNext()) {
-            if (barcode.equals(EpcBarcodeGrouping.extractBarcode(pending.next()))) {
+            if (barcode.equals(EpcBarcodeGrouping.extractProductBarcode(pending.next()))) {
                 pending.remove();
                 cancelListChanged = true;
             }
@@ -842,7 +833,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String epc : epcList) {
             // Listeye sadece isDefinedTag'den gecen etiketler girer; barkod her zaman vardir.
-            String barcode = EpcBarcodeGrouping.extractBarcode(epc);
+            String barcode = EpcBarcodeGrouping.extractProductBarcode(epc);
             if (barcode == null) {
                 continue;
             }
@@ -870,7 +861,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         Set<String> barcodes = new LinkedHashSet<>();
         synchronized (scanLock) {
             for (String epc : epcs) {
-                String barcode = EpcBarcodeGrouping.extractBarcode(epc);
+                String barcode = EpcBarcodeGrouping.extractProductBarcode(epc);
                 if (barcode != null) {
                     barcodes.add(barcode);
                 }

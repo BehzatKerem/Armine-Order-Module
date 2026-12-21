@@ -124,7 +124,8 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         setLoading(true);
-        LoginApiClient.login(serverUrl, username, password, new LoginApiClient.LoginCallback() {
+        LoginApiClient.login(serverUrl, username, password, DevicePreferences.getDeviceId(this),
+                new LoginApiClient.LoginCallback() {
             @Override
             public void onSuccess(LoginResult result) {
                 setLoading(false);

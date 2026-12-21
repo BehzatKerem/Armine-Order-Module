@@ -458,9 +458,14 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
                     }
 
                     @Override
-                    public void onError(String message, boolean retryable) {
+                    public void onError(String message, boolean retryable,
+                                        boolean countingClosed) {
                         if (isFinishing() || isDestroyed()) {
                             isSending = false;
+                            return;
+                        }
+                        if (countingClosed) {
+                            failSendCountingClosed(message);
                             return;
                         }
                         if (retryable && chunkRetryCount < MAX_CHUNK_RETRIES) {
@@ -532,6 +537,24 @@ public class RfidHandheldCountingDetailActivity extends AppCompatActivity {
                 ? getString(R.string.rfid_counting_send_failed)
                 : message;
         showError(getString(R.string.rfid_counting_send_partial, counting.sentEpcCount(), detail));
+    }
+
+    /**
+     * 409: sayim panelden kapatilmis (ya da Nebim'e gonderilmis). Kaydedilen parcalar sunucuda
+     * kaldi; kalanlar bu sayima artik gonderilemez, tekrar denemek ise yaramaz.
+     */
+    private void failSendCountingClosed(String message) {
+        isSending = false;
+        counting.status = RfidHandheldCounting.STATUS_PENDING_SEND;
+        RfidHandheldCountingStore.upsert(this, counting);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        fabCountActions.setEnabled(true);
+        dismissSendProgressDialog();
+        showError(getString(R.string.rfid_counting_send_closed,
+                TextUtils.isEmpty(message) ? getString(R.string.rfid_counting_send_failed) : message,
+                counting.unsentEpcCount(), counting.sentEpcCount()));
     }
 
     private void dismissSendProgressDialog() {

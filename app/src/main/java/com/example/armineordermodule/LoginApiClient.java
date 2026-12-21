@@ -35,13 +35,22 @@ public final class LoginApiClient {
         void onError(String message);
     }
 
-    public static void login(String serverUrl, String username, String password, LoginCallback callback) {
+    /**
+     * @param deviceId bu terminalin Android ID'si ({@link DevicePreferences#getDeviceId}).
+     *                 Sunucu ayni kullanicinin ayni cihazdaki eski oturumunu kapatir; diger
+     *                 cihazlardaki oturumlara dokunmaz. Bos ise gonderilmez.
+     */
+    public static void login(String serverUrl, String username, String password, String deviceId,
+                             LoginCallback callback) {
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         JSONObject requestJson = new JSONObject();
         try {
             requestJson.put("userName", username);
             requestJson.put("password", password);
+            if (!TextUtils.isEmpty(deviceId)) {
+                requestJson.put("deviceId", deviceId.trim());
+            }
         } catch (JSONException e) {
             mainHandler.post(() -> callback.onError("Istek olusturulamadi."));
             return;

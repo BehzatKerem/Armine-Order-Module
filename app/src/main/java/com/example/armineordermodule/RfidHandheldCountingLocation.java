@@ -10,15 +10,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 /** RFID el terminali sayiminda, terminalde olusturulan lokasyon. */
 public class RfidHandheldCountingLocation {
-
-    /** Kodlanmamis (fabrika cikisi) etiketlerin EPC oneki. Bu etiketler sayima alinmaz. */
-    private static final String UNDEFINED_TAG_PREFIX = "E280";
 
     /** Terminalde uretilen UUID. Sunucu lokasyonu bununla tanir. */
     public String localGuid = "";
@@ -39,10 +35,12 @@ public class RfidHandheldCountingLocation {
         return location;
     }
 
-    /** E280... ile baslayan kodlanmamis etiket mi (sayima alinmaz, gonderilmez). */
-    public static boolean isUndefinedTag(String epc) {
-        return epc != null
-                && epc.trim().toUpperCase(Locale.ROOT).startsWith(UNDEFINED_TAG_PREFIX);
+    /**
+     * Sayima alinacak urun etiketi mi: 24 hane, tamami rakam. Ulke oneki aranmaz.
+     * E280... gibi kodlanmamis etiketler sayima alinmaz, gonderilmez.
+     */
+    public static boolean isCountableEpc(String epc) {
+        return epc != null && EpcBarcodeGrouping.isProductEpc(epc.trim());
     }
 
     public int scannedEpcCount() {
@@ -90,12 +88,12 @@ public class RfidHandheldCountingLocation {
             location.localGuid = UUID.randomUUID().toString();
         }
 
-        // Eski kayitlarda kalmis E280... etiketleri burada elenir; sayima ve gonderime girmez.
+        // Eski kayitlarda kalmis tanimsiz etiketler burada elenir; sayima ve gonderime girmez.
         JSONArray epcsJson = locJson.optJSONArray("epcs");
         if (epcsJson != null) {
             for (int e = 0; e < epcsJson.length(); e++) {
                 String epc = epcsJson.optString(e, "");
-                if (!TextUtils.isEmpty(epc) && !isUndefinedTag(epc)
+                if (!TextUtils.isEmpty(epc) && isCountableEpc(epc)
                         && !location.epcs.contains(epc)) {
                     location.epcs.add(epc);
                 }
@@ -106,7 +104,7 @@ public class RfidHandheldCountingLocation {
         if (sentEpcsJson != null) {
             for (int e = 0; e < sentEpcsJson.length(); e++) {
                 String epc = sentEpcsJson.optString(e, "");
-                if (!TextUtils.isEmpty(epc) && !isUndefinedTag(epc)) {
+                if (!TextUtils.isEmpty(epc) && isCountableEpc(epc)) {
                     location.sentEpcs.add(epc);
                 }
             }

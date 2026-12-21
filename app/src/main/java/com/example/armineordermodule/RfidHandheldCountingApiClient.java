@@ -9,10 +9,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
@@ -28,6 +30,15 @@ public final class RfidHandheldCountingApiClient {
     private static final String PATH_PREFIX = "/api/FrogMobileRFIDHandheldCounting/";
     private static final String SAVE_PATH = "/api/FrogMobileRFIDHandheldCounting/Save";
     private static final MediaType JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8");
+
+    /**
+     * Parca gonderimi icin: sunucu ayni sayima gelen istekleri kilitle sirayla isler; diger
+     * terminal gonderirken istek sirada bekleyebilir. Sunucudaki kilit beklemesi bundan kisa
+     * tutulur ve dolunca 503 doner. Baglanti havuzu ortak istemci ile paylasilir.
+     */
+    private static final OkHttpClient SEND_CLIENT = ApiHttpClient.get().newBuilder()
+            .readTimeout(60, TimeUnit.SECONDS)
+            .build();
 
     private RfidHandheldCountingApiClient() {
     }
@@ -45,8 +56,10 @@ public final class RfidHandheldCountingApiClient {
          * @param retryable true: ag/zaman asimi, 5xx (503 kilit dahil) veya JSON olmayan yanit.
          *                  Ayni parca aynen tekrar gonderilebilir (sunucu tekrar parcayi atlar).
          *                  false: 400/401/403/404/409 vb.; tekrar denemek ise yaramaz.
+         * @param countingClosed true: 409; sayim kapatilmis ya da Nebim'e gonderilmis.
+         *                       Kalan parcalar bu sayima artik gonderilemez.
          */
-        void onError(String message, boolean retryable);
+        void onError(String message, boolean retryable, boolean countingClosed);
     }
 
     public static void fetchByCode(String serverUrl, String token, String countingCode,
@@ -117,11 +130,11 @@ public final class RfidHandheldCountingApiClient {
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         if (TextUtils.isEmpty(token)) {
-            mainHandler.post(() -> callback.onError("Oturum bulunamadi. Tekrar giris yapin.", false));
+            mainHandler.post(() -> callback.onError("Oturum bulunamadi. Tekrar giris yapin.", false, false));
             return;
         }
         if (TextUtils.isEmpty(countingCode) || chunkJson == null) {
-            mainHandler.post(() -> callback.onError("Gonderim verisi eksik.", false));
+            mainHandler.post(() -> callback.onError("Gonderim verisi eksik.", false, false));
             return;
         }
 
@@ -137,16 +150,16 @@ public final class RfidHandheldCountingApiClient {
                     .addHeader("Content-Type", "application/json")
                     .build();
         } catch (Exception e) {
-            mainHandler.post(() -> callback.onError("Sunucu adresi gecersiz.", false));
+            mainHandler.post(() -> callback.onError("Sunucu adresi gecersiz.", false, false));
             return;
         }
 
-        ApiHttpClient.get().newCall(request).enqueue(new Callback() {
+        SEND_CLIENT.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 mainHandler.post(() -> callback.onError(
                         "Sunucuya baglanilamadi. Internet baglantinizi ve sunucu adresini kontrol edin.",
-                        true));
+                        true, false));
             }
 
             @Override
@@ -155,7 +168,7 @@ public final class RfidHandheldCountingApiClient {
                 try {
                     bodyString = response.body() != null ? response.body().string() : "";
                 } catch (IOException e) {
-                    mainHandler.post(() -> callback.onError("Sunucu yaniti okunamadi.", true));
+                    mainHandler.post(() -> callback.onError("Sunucu yaniti okunamadi.", true, false));
                     return;
                 } finally {
                     response.close();
@@ -166,7 +179,7 @@ public final class RfidHandheldCountingApiClient {
                     if (result == null) {
                         callback.onSuccess();
                     } else {
-                        callback.onError(result.message, result.retryable);
+                        callback.onError(result.message, result.retryable, result.countingClosed);
                     }
                 });
             }
@@ -236,10 +249,16 @@ public final class RfidHandheldCountingApiClient {
     private static final class SendResult {
         final String message;
         final boolean retryable;
+        final boolean countingClosed;
 
         SendResult(String message, boolean retryable) {
+            this(message, retryable, false);
+        }
+
+        SendResult(String message, boolean retryable, boolean countingClosed) {
             this.message = message;
             this.retryable = retryable;
+            this.countingClosed = countingClosed;
         }
     }
 
@@ -280,6 +299,10 @@ public final class RfidHandheldCountingApiClient {
                     ? (httpOk ? "Sunucudan bos yanit alindi." : "Sunucu hatasi (" + httpCode + ")")
                     : (httpOk ? "Sunucu yaniti anlasilamadi." : "Sunucu hatasi (" + httpCode + ")");
             return new SendResult(fallback, true);
+        }
+        if (httpCode == 409) {
+            return new SendResult(TextUtils.isEmpty(message) ? "Sayim kapatilmis." : message,
+                    false, true);
         }
         if (TextUtils.isEmpty(message)) {
             message = httpOk ? "Parca gonderilemedi." : "Sunucu hatasi (" + httpCode + ")";

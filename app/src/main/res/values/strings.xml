@@ -220,7 +220,7 @@
     <string name="rfid_counting_saved_hint">Bu sayım detayları cihazda lokal olarak saklandı.</string>
 
     <string name="rfid_counting_scan_hint">Fiziksel tetik ile etiket okutun. EPC olduğu gibi kaydedilir; parse veya miktar tutulmaz.</string>
-    <string name="rfid_counting_undefined_tag_skipped">Tanımsız etiket (E280…) okundu, sayıma alınmadı.</string>
+    <string name="rfid_counting_undefined_tag_skipped">Tanımsız etiket okundu, sayıma alınmadı.</string>
     <string name="rfid_counting_rfid_connect_failed">RFID okuyucuya bağlanılamadı.</string>
     <string name="rfid_counting_epc_empty_hint">Henüz EPC okutulmadı. RFID tetik ile okutun.</string>
     <string name="rfid_counting_epc_summary">%1$d EPC</string>
@@ -244,6 +244,7 @@
     <string name="rfid_counting_send_retrying">Parça %1$d / %2$d\nTekrar deneniyor (%3$d / %4$d)…\n%5$s</string>
     <string name="rfid_counting_send_success">Sayım gönderildi</string>
     <string name="rfid_counting_send_failed">Parça gönderilemedi</string>
+    <string name="rfid_counting_send_closed">%1$s\nKalan %2$d EPC gönderilemedi. Daha önce gönderilen %3$d EPC kaydedildi.</string>
     <string name="rfid_counting_send_partial">%1$d EPC gönderildi. Kalanlar için tekrar deneyin.\n%2$s</string>
 
     <string name="rfid_counting_actions">Sayım işlemleri</string>
