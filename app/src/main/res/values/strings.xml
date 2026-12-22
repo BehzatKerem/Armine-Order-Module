@@ -219,13 +219,17 @@
     <string name="rfid_counting_detail_summary_epc_sent">%1$d lokasyon \u2022 %2$d EPC \u2022 %3$d gönderildi</string>
     <string name="rfid_counting_saved_hint">Bu sayım detayları cihazda lokal olarak saklandı.</string>
 
-    <string name="rfid_counting_scan_hint">Fiziksel tetik ile etiket okutun. EPC olduğu gibi kaydedilir; parse veya miktar tutulmaz.</string>
+    <string name="rfid_counting_scan_hint">Fiziksel tetik ile etiket okutun. Okutulanlar ürün bazında gruplanır; depo stoğu sadece bilgi içindir.</string>
     <string name="rfid_counting_undefined_tag_skipped">Tanımsız etiket okundu, sayıma alınmadı.</string>
     <string name="rfid_counting_rfid_connect_failed">RFID okuyucuya bağlanılamadı.</string>
     <string name="rfid_counting_epc_empty_hint">Henüz EPC okutulmadı. RFID tetik ile okutun.</string>
     <string name="rfid_counting_epc_summary">%1$d EPC</string>
-    <string name="rfid_counting_total_epc_footer">Toplam EPC: %1$d</string>
+    <string name="rfid_counting_total_epc_footer">Toplam: %1$d adet • %2$d ürün</string>
+    <string name="rfid_counting_row_scanned">Okutulan: %1$d</string>
+    <string name="rfid_counting_row_stock_loading">Depo stoğu: …</string>
+    <string name="rfid_counting_row_stock_unknown">Depo stoğu: ?</string>
     <string name="rfid_counting_scan_actions">Okutma işlemleri</string>
+    <string name="rfid_counting_location_saved">Lokasyon kaydedildi</string>
     <string name="rfid_counting_cancel_barcode">İptal Barkod</string>
     <string name="rfid_counting_cancel_barcode_message">Silmek istediğiniz EPC\'leri okutun. Okunanlar aşağıda listelenir.</string>
     <string name="rfid_counting_cancel_barcode_scan_hint">Fiziksel tetik ile okutun, ardından Sil\'e basın.</string>

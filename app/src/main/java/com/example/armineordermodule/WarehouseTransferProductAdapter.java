@@ -61,10 +61,23 @@ public class WarehouseTransferProductAdapter
         void onRetryClick(Row row);
     }
 
+    /** Durum metni ile okutulan adet arasina konur (bkz. buildMeta). */
+    private static final String SEPARATOR = "  •  ";
+
     private final List<Row> rows = new ArrayList<>();
     @Nullable
     private Listener listener;
     private boolean showStock = true;
+    private boolean countingMode = false;
+
+    /**
+     * RFID sayim: stok sadece bilgi icindir, stok hatasi gosterilmez. Okutulan adet sagda degil,
+     * depo stogunun yaninda yazilir ("Depo stogu: 5  •  Okutulan: 3").
+     */
+    public void setCountingMode(boolean countingMode) {
+        this.countingMode = countingMode;
+        notifyDataSetChanged();
+    }
 
     /**
      * false: bulunan urunlerde depo stogu satiri gizlenir (ör. stok kontrolu kapali siparis).
@@ -100,7 +113,7 @@ public class WarehouseTransferProductAdapter
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Row row = rows.get(position);
-        holder.bind(row, showStock);
+        holder.bind(row, showStock, countingMode);
         if (listener != null) {
             holder.btnDelete.setVisibility(View.VISIBLE);
             holder.btnDelete.setOnClickListener(v -> {
@@ -147,9 +160,10 @@ public class WarehouseTransferProductAdapter
             tvStock = itemView.findViewById(R.id.tvProductStock);
         }
 
-        void bind(Row row, boolean showStock) {
+        void bind(Row row, boolean showStock, boolean countingMode) {
             Context context = itemView.getContext();
             tvQty.setText(context.getString(R.string.warehouse_transfer_row_qty, row.qty));
+            tvQty.setVisibility(countingMode ? View.GONE : View.VISIBLE);
 
             int subtitleColor = ContextCompat.getColor(context, R.color.login_subtitle);
             int errorColor = ContextCompat.getColor(context, R.color.login_error);
@@ -166,6 +180,11 @@ public class WarehouseTransferProductAdapter
             tvName.setText(product != null && product.found ? product.displayName() : row.barcode);
             tvMeta.setText(buildMeta(context, row.barcode, product));
             tvStock.setVisibility(View.VISIBLE);
+
+            if (countingMode) {
+                bindCountingStock(context, row, product, subtitleColor, errorColor, okColor);
+                return;
+            }
 
             switch (row.state) {
                 case LOADING:
@@ -195,6 +214,39 @@ public class WarehouseTransferProductAdapter
                     } else {
                         tvStock.setText(context.getString(R.string.warehouse_transfer_row_stock,
                                 product.formattedAvailableQty()));
+                        tvStock.setTextColor(okColor);
+                    }
+                    break;
+            }
+        }
+
+        /**
+         * RFID sayim satiri: "Depo stogu: X  •  Okutulan: Y". Okutulan adet stoktan fazla ya da
+         * stok sifir olsa da kirmizi gosterilmez. Kirmizi sadece urun bulunamazsa ve stok bilgisi
+         * alinamazsa (dokunarak tekrar sorgulanir).
+         */
+        private void bindCountingStock(Context context, Row row, @Nullable WarehouseProductInfo product,
+                                       int subtitleColor, int errorColor, int okColor) {
+            String scanned = SEPARATOR + context.getString(R.string.rfid_counting_row_scanned, row.qty);
+            switch (row.state) {
+                case LOADING:
+                    tvStock.setText(context.getString(R.string.rfid_counting_row_stock_loading) + scanned);
+                    tvStock.setTextColor(subtitleColor);
+                    break;
+                case ERROR:
+                    tvStock.setText(context.getString(R.string.rfid_counting_row_stock_unknown) + scanned
+                            + "\n" + context.getString(R.string.warehouse_transfer_row_stock_error,
+                            row.errorMessage != null ? row.errorMessage : ""));
+                    tvStock.setTextColor(errorColor);
+                    break;
+                case LOADED:
+                default:
+                    if (product == null || !product.found) {
+                        tvStock.setText(context.getString(R.string.warehouse_transfer_row_not_found) + scanned);
+                        tvStock.setTextColor(errorColor);
+                    } else {
+                        tvStock.setText(context.getString(R.string.warehouse_transfer_row_stock,
+                                product.formattedAvailableQty()) + scanned);
                         tvStock.setTextColor(okColor);
                     }
                     break;

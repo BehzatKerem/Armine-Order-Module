@@ -4,8 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:clipChildren="false"
-    android:clipToPadding="false"
     android:background="@color/login_background">
 
     <LinearLayout
@@ -52,7 +50,10 @@
     </LinearLayout>
 
     <!-- Menu kaydirilabilir: kucuk ekranli el terminallerinde (ör. Chainway C5, 360x720dp)
-         alttaki guncelleme butonu ve RFID durum yazisi her zaman gorunur kalsin. -->
+         alttaki guncelleme butonu ve RFID durum yazisi her zaman gorunur kalsin.
+         Kok LinearLayout'ta clipChildren="false" OLMAMALI: o zaman ScrollView kendi sinirina
+         kirpilmaz, golgeli (elevation) menu butonlari alttaki guncelleme butonunun ve
+         RFID durum yazisinin ustune tasar. -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
