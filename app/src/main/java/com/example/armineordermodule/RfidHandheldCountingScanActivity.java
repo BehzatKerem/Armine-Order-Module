@@ -252,7 +252,8 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
 
             @Override
             public boolean isScanLatched() {
-                return cancelScanMode;
+                // Iptal Barkod diyalogunda da tetik ana ekrandaki gibi calisir.
+                return false;
             }
         });
     }
@@ -464,13 +465,21 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
                 .setCancelable(true)
                 .create();
         cancelScanDialog.setCanceledOnTouchOutside(false);
-        cancelScanDialog.setOnShowListener(dialog -> {
-            cancelScanDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
-                    v -> confirmCancelDeletes());
-            if (RfidConnectionManager.isConnected() && !isScanning) {
-                startScanning();
+        // Depo transferindeki gibi: diyalog acikken tus olaylari Activity'ye degil diyalog
+        // penceresine gelir. BLD'de tetik KeyEvent oldugu icin buradan tetik denetleyicisine
+        // aktarilir. Okuma diyalog acilinca kendiliginden baslamaz; sadece tetikle baslar.
+        cancelScanDialog.setOnKeyListener((dialog, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                return rfidTrigger.onKeyDown(keyCode, event);
             }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                return rfidTrigger.onKeyUp(keyCode, event);
+            }
+            return false;
         });
+        cancelScanDialog.setOnShowListener(dialog ->
+                cancelScanDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
+                        v -> confirmCancelDeletes()));
         cancelScanDialog.show();
     }
 
