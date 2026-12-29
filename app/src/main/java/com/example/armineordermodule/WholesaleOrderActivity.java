@@ -781,6 +781,7 @@ public class WholesaleOrderActivity extends AppCompatActivity {
 
         cancelEpcAdapter = new WarehouseTransferProductAdapter();
         cancelEpcAdapter.setShowStock(order.stockControlEnabled);
+        cancelEpcAdapter.setSelectionListener((row, selected) -> clearCancelScanStatus());
         rvCancelEpcs.setLayoutManager(new LinearLayoutManager(this));
         rvCancelEpcs.setAdapter(cancelEpcAdapter);
         renderCancelList();
@@ -814,7 +815,7 @@ public class WholesaleOrderActivity extends AppCompatActivity {
     }
 
     private void confirmCancelDeletes() {
-        if (!cancelScanMode) {
+        if (!cancelScanMode || cancelEpcAdapter == null) {
             return;
         }
         if (pendingCancelEpcs.isEmpty()) {
@@ -822,9 +823,21 @@ public class WholesaleOrderActivity extends AppCompatActivity {
             return;
         }
 
+        // Tiki kaldirilan urunler ana listede kalir. Tanimsiz etiketler tek satirdir (barkod null).
+        List<String> selectedEpcs = new ArrayList<>();
+        for (String epc : pendingCancelEpcs) {
+            if (cancelEpcAdapter.isSelected(EpcBarcodeGrouping.extractBarcode(epc))) {
+                selectedEpcs.add(epc);
+            }
+        }
+        if (selectedEpcs.isEmpty()) {
+            showCancelScanStatus(getString(R.string.wholesale_order_cancel_barcode_none_selected));
+            return;
+        }
+
         int removedCount = 0;
         synchronized (scanLock) {
-            for (String epc : pendingCancelEpcs) {
+            for (String epc : selectedEpcs) {
                 if (acceptedEpcs.remove(epc)) {
                     removeEpcLine(epc);
                     removedCount++;

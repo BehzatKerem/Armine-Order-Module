@@ -11,6 +11,18 @@
     android:paddingEnd="14dp"
     android:paddingBottom="10dp">
 
+    <!-- Secim: sadece adaptere secim dinleyicisi verilirse gorunur (Iptal Barkod modallari). -->
+    <CheckBox
+        android:id="@+id/cbProductSelected"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-8dp"
+        android:layout_marginEnd="4dp"
+        android:buttonTint="@color/login_primary"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"

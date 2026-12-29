@@ -37,7 +37,8 @@ import java.util.Set;
  * (ilk 13 hane) gore gruplanir ve her urun icin sayimin depo stogu ile okutulan adet yan yana
  * gosterilir. Stok sadece bilgi icindir: stoksuz ya da bulunamayan urun sayimdan cikarilmaz,
  * uyari verilmez.
- * Silme: FAB > Iptal Barkod ile modal; okunanlar modal listesine duser, Sil ile silinir.
+ * Silme: FAB > Iptal Barkod ile modal; okunanlar modal listesine tikli duser. Yanlislikla okunan
+ * urunun tiki kaldirilir; Sil sadece tikli urunlerin okunan EPC'lerini siler.
  */
 public class RfidHandheldCountingScanActivity extends AppCompatActivity {
 
@@ -451,6 +452,7 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
 
         cancelProductAdapter = new WarehouseTransferProductAdapter();
         cancelProductAdapter.setCountingMode(true);
+        cancelProductAdapter.setSelectionListener((row, selected) -> clearCancelScanStatus());
         rvCancelEpcs.setLayoutManager(new LinearLayoutManager(this));
         rvCancelEpcs.setAdapter(cancelProductAdapter);
         renderCancelList();
@@ -484,7 +486,7 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
     }
 
     private void confirmCancelDeletes() {
-        if (!cancelScanMode) {
+        if (!cancelScanMode || cancelProductAdapter == null) {
             return;
         }
         if (pendingCancelEpcs.isEmpty()) {
@@ -492,9 +494,21 @@ public class RfidHandheldCountingScanActivity extends AppCompatActivity {
             return;
         }
 
+        // Tiki kaldirilan urunler ana listede kalir.
+        List<String> selectedEpcs = new ArrayList<>();
+        for (String epc : pendingCancelEpcs) {
+            if (cancelProductAdapter.isSelected(EpcBarcodeGrouping.extractProductBarcode(epc))) {
+                selectedEpcs.add(epc);
+            }
+        }
+        if (selectedEpcs.isEmpty()) {
+            showCancelScanStatus(getString(R.string.rfid_counting_cancel_barcode_none_selected));
+            return;
+        }
+
         int removedCount = 0;
         synchronized (scanLock) {
-            for (String epc : pendingCancelEpcs) {
+            for (String epc : selectedEpcs) {
                 if (acceptedEpcs.remove(epc)) {
                     location.removeEpc(epc);
                     removedCount++;

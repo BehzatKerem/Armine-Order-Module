@@ -954,6 +954,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         RecyclerView rvCancelEpcs = dialogView.findViewById(R.id.rvCancelEpcs);
 
         cancelProductAdapter = new WarehouseTransferProductAdapter();
+        cancelProductAdapter.setSelectionListener((row, selected) -> clearCancelScanStatus());
         rvCancelEpcs.setLayoutManager(new LinearLayoutManager(this));
         rvCancelEpcs.setAdapter(cancelProductAdapter);
         renderCancelList();
@@ -987,7 +988,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
     }
 
     private void confirmCancelDeletes() {
-        if (!cancelScanMode) {
+        if (!cancelScanMode || cancelProductAdapter == null) {
             return;
         }
         if (pendingCancelEpcs.isEmpty()) {
@@ -995,9 +996,21 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
             return;
         }
 
+        // Tiki kaldirilan urunler ana listede kalir.
+        List<String> selectedEpcs = new ArrayList<>();
+        for (String epc : pendingCancelEpcs) {
+            if (cancelProductAdapter.isSelected(EpcBarcodeGrouping.extractProductBarcode(epc))) {
+                selectedEpcs.add(epc);
+            }
+        }
+        if (selectedEpcs.isEmpty()) {
+            showCancelScanStatus(getString(R.string.warehouse_transfer_cancel_barcode_none_selected));
+            return;
+        }
+
         int removedCount = 0;
         synchronized (scanLock) {
-            for (String epc : pendingCancelEpcs) {
+            for (String epc : selectedEpcs) {
                 if (acceptedEpcs.remove(epc)) {
                     epcs.remove(epc);
                     removedCount++;

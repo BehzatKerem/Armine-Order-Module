@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
@@ -14,7 +15,9 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Depo transferi okutma listesi: EPC'ler barkoda gore gruplanmis tek satir
@@ -61,12 +64,21 @@ public class WarehouseTransferProductAdapter
         void onRetryClick(Row row);
     }
 
+    /** Satirdaki tik degisti (bkz. setSelectionListener). */
+    public interface SelectionListener {
+        void onSelectionChanged(Row row, boolean selected);
+    }
+
     /** Durum metni ile okutulan adet arasina konur (bkz. buildMeta). */
     private static final String SEPARATOR = "  •  ";
 
     private final List<Row> rows = new ArrayList<>();
     @Nullable
     private Listener listener;
+    @Nullable
+    private SelectionListener selectionListener;
+    /** Tiki kaldirilmis barkodlar. Burada olmayan her satir secilidir; yeni satir tikli gelir. */
+    private final Set<String> uncheckedBarcodes = new HashSet<>();
     private boolean showStock = true;
     private boolean countingMode = false;
 
@@ -92,6 +104,30 @@ public class WarehouseTransferProductAdapter
     public void setListener(@Nullable Listener listener) {
         this.listener = listener;
         notifyDataSetChanged();
+    }
+
+    /** Verilirse her satirda tik kutusu gorunur; satirin herhangi bir yerine dokunmak tiki degistirir. */
+    public void setSelectionListener(@Nullable SelectionListener selectionListener) {
+        this.selectionListener = selectionListener;
+        notifyDataSetChanged();
+    }
+
+    /** Satir listesi yenilense de tik durumu barkoda gore korunur. */
+    public boolean isSelected(@Nullable String barcode) {
+        return !uncheckedBarcodes.contains(barcode);
+    }
+
+    private void toggleSelection(ViewHolder holder, Row row) {
+        boolean selected = !isSelected(row.barcode);
+        if (selected) {
+            uncheckedBarcodes.remove(row.barcode);
+        } else {
+            uncheckedBarcodes.add(row.barcode);
+        }
+        holder.cbSelected.setChecked(selected);
+        if (selectionListener != null) {
+            selectionListener.onSelectionChanged(row, selected);
+        }
     }
 
     public void submitList(List<Row> newRows) {
@@ -137,6 +173,13 @@ public class WarehouseTransferProductAdapter
             holder.itemView.setOnClickListener(null);
             holder.itemView.setClickable(false);
         }
+        if (selectionListener != null) {
+            holder.cbSelected.setVisibility(View.VISIBLE);
+            holder.cbSelected.setChecked(isSelected(row.barcode));
+            holder.itemView.setOnClickListener(v -> toggleSelection(holder, row));
+        } else {
+            holder.cbSelected.setVisibility(View.GONE);
+        }
     }
 
     @Override
@@ -146,6 +189,7 @@ public class WarehouseTransferProductAdapter
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         final ImageButton btnDelete;
+        final CheckBox cbSelected;
         private final TextView tvName;
         private final TextView tvQty;
         private final TextView tvMeta;
@@ -154,6 +198,7 @@ public class WarehouseTransferProductAdapter
         ViewHolder(@NonNull View itemView) {
             super(itemView);
             btnDelete = itemView.findViewById(R.id.btnLineDelete);
+            cbSelected = itemView.findViewById(R.id.cbProductSelected);
             tvName = itemView.findViewById(R.id.tvProductName);
             tvQty = itemView.findViewById(R.id.tvProductQty);
             tvMeta = itemView.findViewById(R.id.tvProductMeta);

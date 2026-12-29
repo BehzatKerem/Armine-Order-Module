@@ -57,6 +57,7 @@
     <string name="warehouse_transfer_cancel_barcode">İptal Barkod</string>
     <string name="warehouse_transfer_cancel_barcode_confirm">Sil</string>
     <string name="warehouse_transfer_cancel_barcode_back">Geri</string>
+    <string name="warehouse_transfer_cancel_barcode_none_selected">Silmek için en az bir ürün seçin.</string>
     <string name="warehouse_transfer_cancel_barcode_delete_empty">Silmek için listedeki ürünlerden en az birini okutun.</string>
     <string name="warehouse_transfer_delete_not_found">Bu etiket listede yok.</string>
     <string name="warehouse_transfer_delete_success">Ürün silindi</string>
@@ -232,11 +233,12 @@
     <string name="rfid_counting_location_saved">Lokasyon kaydedildi</string>
     <string name="rfid_counting_cancel_barcode">İptal Barkod</string>
     <string name="rfid_counting_cancel_barcode_message">Silmek istediğiniz EPC\'leri okutun. Okunanlar aşağıda listelenir.</string>
-    <string name="rfid_counting_cancel_barcode_scan_hint">Fiziksel tetik ile okutun, ardından Sil\'e basın.</string>
+    <string name="rfid_counting_cancel_barcode_scan_hint">Fiziksel tetik ile okutun. Silinmemesi gereken ürünün tikini kaldırın, ardından Sil\'e basın.</string>
     <string name="rfid_counting_cancel_barcode_empty">Henüz okutma yok</string>
     <string name="rfid_counting_cancel_barcode_confirm">Sil</string>
     <string name="rfid_counting_cancel_barcode_back">Geri</string>
     <string name="rfid_counting_cancel_barcode_delete_empty">Silmek için en az bir EPC okutun.</string>
+    <string name="rfid_counting_cancel_barcode_none_selected">Silmek için en az bir ürün seçin.</string>
     <string name="rfid_counting_delete_empty">EPC değeri girin.</string>
     <string name="rfid_counting_delete_not_found">Bu EPC listede yok.</string>
     <string name="rfid_counting_delete_success">EPC silindi</string>
@@ -427,10 +429,11 @@
     <string name="wholesale_order_lines_required">En az bir EPC ekleyin.</string>
     <string name="wholesale_order_cancel_barcode">İptal Barkod</string>
     <string name="wholesale_order_cancel_barcode_message">Silmek istediğiniz EPC\'leri okutun. Okunanlar aşağıda listelenir.</string>
-    <string name="wholesale_order_cancel_barcode_scan_hint">Fiziksel tetik ile okutun, ardından Sil\'e basın.</string>
+    <string name="wholesale_order_cancel_barcode_scan_hint">Fiziksel tetik ile okutun. Silinmemesi gereken ürünün tikini kaldırın, ardından Sil\'e basın.</string>
     <string name="wholesale_order_cancel_barcode_empty">Henüz okutma yok</string>
     <string name="wholesale_order_cancel_barcode_confirm">Sil</string>
     <string name="wholesale_order_cancel_barcode_back">Geri</string>
+    <string name="wholesale_order_cancel_barcode_none_selected">Silmek için en az bir ürün seçin.</string>
     <string name="wholesale_order_cancel_barcode_delete_empty">Silmek için en az bir EPC okutun.</string>
     <string name="wholesale_order_delete_not_found">Bu EPC listede yok.</string>
     <string name="wholesale_order_delete_success">EPC silindi</string>
