@@ -1,10 +1,13 @@
 package com.example.armineordermodule;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.room.Entity;
 import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
+
+import java.util.Locale;
 
 /**
  * Siparis satiri. Urun bilgisi okutma anindaki haliyle kopyalanir; veriler yeniden
@@ -32,6 +35,14 @@ public class OfflineOrderLine {
     @NonNull
     public String itemDim1Code = "";
     public int qty;
+    /** Online sipariste urunun sunucudan en son ogrenilen stogu; offline sipariste {@code null}. */
+    @Nullable
+    public Double availableQty;
     /** Buyuk olan son okutulandir; listede ustte durur. */
     public long scanOrder;
+
+    /** Stok barkoda degil urune aittir: ayni urunun iki barkodu ayni stogu paylasir. */
+    String variantKey() {
+        return (itemCode + '|' + colorCode + '|' + itemDim1Code).toUpperCase(Locale.ROOT);
+    }
 }

@@ -36,7 +36,7 @@ Depolar için yeni endpoint gerekmez. Mevcut `FrogMobileHandheldWarehouse/GetWar
 | 200 | Başarılı | Devam eder. Siparişte sonucu `status` belirler (5. bölüm) |
 | 400 | Doğrulama hatası | `message` gösterilir, sipariş cihazda kalır |
 | 401 | Oturum geçersiz | Yeniden giriş ister, sipariş cihazda kalır |
-| 409 | Sipariş şu an işleniyor veya veritabanı uyuşmuyor (yalnızca endpoint 3) | Sipariş "Bekliyor" kalır, sonra tekrar denenir |
+| 409 | Sipariş şu an işleniyor, veritabanı uyuşmuyor veya GUID başka bir işlemde kullanılmış (yalnızca endpoint 3) | Sipariş "Bekliyor" kalır, sonra tekrar denenir |
 | 500 | Sunucu hatası | Sipariş cihazda kalır, tekrar denenebilir |
 
 ## 3. Müşteri ve barkod indirme
@@ -117,6 +117,14 @@ Sonucu `success` değil `status` belirler:
 | 401, 403, 404 veya bağlantı kurulamadı | Bekliyor | Toplu gönderim durur |
 | 409 | Bekliyor | `message` gösterilir, sonra tekrar denenir |
 | 500, yanıt gelmedi veya `status` tanınmıyor | Bekliyor, içerik kilitli | Aynı `orderGuid` ile tekrar gönderilir |
+
+**30.12.2026 değişiklikleri** (API yayınlanınca geçerli olur, istek ve yanıt alanları aynı kalır). Sipariş gönderimi
+Barkod Terminal ile ortak kodu kullanır, ayrıntılar [BARKOD_TERMINAL_API.md](BARKOD_TERMINAL_API.md) 7.3'tedir:
+
+- Nebim'den gelen bütün HTTP 5xx yanıtları `Unknown` olur. Önceden yalnızca 502, 503 ve 504 böyleydi, 500 `Failed` oluyordu.
+- Nebim'in `ModelType` ve hata mesajı içermeyen JSON yanıtı da `Unknown` olur.
+- Nebim siparişi reddederse `statusMessage` yalnızca asıl mesajı taşır, ham yanıt sistem loglarında kalır.
+- Barkod Terminal siparişinin GUID'i bu endpoint'e gelirse 409 döner.
 
 ## 6. İlk sürümün kapsamı
 

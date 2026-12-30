@@ -7,10 +7,15 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 class OfflineOrderLineAdapter extends RecyclerView.Adapter<OfflineOrderLineAdapter.ViewHolder> {
 
@@ -23,16 +28,43 @@ class OfflineOrderLineAdapter extends RecyclerView.Adapter<OfflineOrderLineAdapt
     private final List<OfflineOrderLine> items = new ArrayList<>();
     private final Listener listener;
     private boolean editable;
+    /** Siparisteki adedi bilinen stogunu asan urunler. */
+    private final Set<String> overStock = new HashSet<>();
+    private boolean showStock;
 
     OfflineOrderLineAdapter(Listener listener) {
         this.listener = listener;
     }
 
-    void submitList(List<OfflineOrderLine> lines, boolean editable) {
+    /** @param stockControl true ise satirda stok yazar, stogu asanlar kirmizi olur. */
+    void submitList(List<OfflineOrderLine> lines, boolean editable, boolean stockControl) {
         this.editable = editable;
+        // Gonderilmis sipariste eski stok bilgisi yaniltir.
+        showStock = stockControl && editable;
+        overStock.clear();
+        overStock.addAll(findOverStock(lines));
         items.clear();
         items.addAll(lines);
         notifyDataSetChanged();
+    }
+
+    static Set<String> findOverStock(List<OfflineOrderLine> lines) {
+        Map<String, Integer> totals = new HashMap<>();
+        for (OfflineOrderLine line : lines) {
+            totals.merge(line.variantKey(), line.qty, Integer::sum);
+        }
+        Set<String> over = new HashSet<>();
+        for (OfflineOrderLine line : lines) {
+            if (line.availableQty != null && totals.get(line.variantKey()) > line.availableQty) {
+                over.add(line.variantKey());
+            }
+        }
+        return over;
+    }
+
+    /** 12.0 yerine 12 yazar. */
+    static String formatStock(double stock) {
+        return stock == Math.rint(stock) ? String.valueOf((long) stock) : String.valueOf(stock);
     }
 
     static String name(OfflineOrderLine line) {
@@ -40,7 +72,7 @@ class OfflineOrderLineAdapter extends RecyclerView.Adapter<OfflineOrderLineAdapt
                 : !TextUtils.isEmpty(line.itemCode) ? line.itemCode : line.barcode;
     }
 
-    private static String detail(OfflineOrderLine line) {
+    static String detail(OfflineOrderLine line) {
         List<String> parts = new ArrayList<>();
         for (String part : new String[]{line.itemCode,
                 TextUtils.isEmpty(line.colorDescription) ? line.colorCode : line.colorDescription,
@@ -63,10 +95,19 @@ class OfflineOrderLineAdapter extends RecyclerView.Adapter<OfflineOrderLineAdapt
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         OfflineOrderLine line = items.get(position);
         holder.name.setText(name(line));
-        holder.detail.setText(detail(line));
+        boolean over = showStock && overStock.contains(line.variantKey());
+        String detail = detail(line);
+        if (showStock && line.availableQty != null) {
+            detail += "\n" + holder.itemView.getContext().getString(
+                    over ? R.string.online_line_stock_short : R.string.online_line_stock,
+                    formatStock(line.availableQty));
+        }
+        holder.detail.setText(detail);
+        int detailColor = over ? R.color.login_error : R.color.login_subtitle;
+        holder.detail.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), detailColor));
         holder.qty.setText(String.valueOf(line.qty));
-        holder.qty.setOnClickListener(editable ? v -> listener.onEditQty(line) : null);
-        holder.qty.setClickable(editable);
+        holder.itemView.setOnClickListener(editable ? v -> listener.onEditQty(line) : null);
+        holder.itemView.setClickable(editable);
         holder.delete.setVisibility(editable ? View.VISIBLE : View.GONE);
         holder.delete.setOnClickListener(v -> listener.onDelete(line));
     }

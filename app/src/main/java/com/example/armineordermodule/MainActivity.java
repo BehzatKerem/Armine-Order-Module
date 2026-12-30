@@ -7,7 +7,10 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.armineordermodule.rfid.RfidConnectionManager;
@@ -62,13 +65,38 @@ public class MainActivity extends AppCompatActivity {
         btnRfidScan.setOnClickListener(v ->
                 startActivity(new Intent(this, RfidScanActivity.class)));
         findViewById(R.id.btnOfflineOrder).setOnClickListener(v ->
-                startActivity(new Intent(this, OfflineOrderListActivity.class)));
+                startActivity(OfflineOrderListActivity.intent(this, false)));
         findViewById(R.id.btnOfflineSettings).setOnClickListener(v ->
                 startActivity(new Intent(this, OfflineSettingsActivity.class)));
+
+        findViewById(R.id.btnOnlineOrder).setOnClickListener(v ->
+                openOnline(OfflineOrderListActivity.intent(this, true)));
+        // Ekranlari henuz yok; hazir olunca openOnline(...) ile acilacaklar.
+        findViewById(R.id.btnOnlineTransfer).setOnClickListener(v -> openOnline(null));
+        findViewById(R.id.btnOnlineCounting).setOnClickListener(v -> openOnline(null));
 
         rfidSupported = RfidDeviceDetector.isRfidSupported(this);
         if (!rfidSupported) {
             hideRfidMenu();
+            findViewById(R.id.groupOnlineMenu).setVisibility(View.VISIBLE);
+        }
+    }
+
+    /**
+     * Internet isteyen menu: baglanti dokunuldugu anda kontrol edilir, yoksa ekran acilmaz.
+     *
+     * @param screen null ise ekran henuz hazir degildir.
+     */
+    private void openOnline(@Nullable Intent screen) {
+        if (!NetworkStatus.isOnline(this)) {
+            new AlertDialog.Builder(this)
+                    .setMessage(R.string.main_menu_no_network)
+                    .setPositiveButton(R.string.offline_ok, null)
+                    .show();
+        } else if (screen == null) {
+            Toast.makeText(this, R.string.main_menu_not_ready, Toast.LENGTH_SHORT).show();
+        } else {
+            startActivity(screen);
         }
     }
 

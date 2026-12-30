@@ -1,5 +1,7 @@
 package com.example.armineordermodule;
 
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -13,10 +15,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
 
-/** Offline siparisin 2. adimi: depo ve aciklama. Siparis kaydi burada olusturulur. */
+/** Barkodla alinan siparisin 2. adimi: depo ve aciklama. Siparis kaydi burada olusturulur. */
 public class OfflineOrderSetupActivity extends AppCompatActivity {
 
-    static final String EXTRA_CUSTOMER = "extra_customer";
+    private static final String EXTRA_CUSTOMER = "extra_customer";
+    private static final String EXTRA_ONLINE = "extra_online";
     private static final int MAX_DESCRIPTION = 500;
 
     private CustomerItem customer;
@@ -25,6 +28,14 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
     private TextView tvError;
     private View btnContinue;
     private String databaseName = "";
+    private boolean online;
+    private StockControlCard stockControl;
+
+    static Intent intent(Context context, CustomerItem customer, boolean online) {
+        return new Intent(context, OfflineOrderSetupActivity.class)
+                .putExtra(EXTRA_CUSTOMER, customer)
+                .putExtra(EXTRA_ONLINE, online);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,8 +48,13 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
         customer = (CustomerItem) extra;
 
         // RFID siparisiyle ayni gorunum; stok kontrolu offline sipariste yoktur.
+        online = getIntent().getBooleanExtra(EXTRA_ONLINE, false);
         setContentView(R.layout.activity_wholesale_order_setup);
-        findViewById(R.id.cardStockControl).setVisibility(View.GONE);
+        if (online) {
+            stockControl = new StockControlCard(this);
+        } else {
+            findViewById(R.id.cardStockControl).setVisibility(View.GONE);
+        }
         ((TextView) findViewById(R.id.tvSetupCustomer)).setText(customer.displayName());
         ((TextView) findViewById(R.id.tvSetupCustomerCode)).setText(customer.currAccCode);
         ((TextView) findViewById(R.id.tvSetupWarehouseHint))
@@ -59,7 +75,47 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
         btnContinue = findViewById(R.id.btnSetupContinue);
         btnContinue.setEnabled(false);
         btnContinue.setOnClickListener(v -> createOrder());
-        loadWarehouses();
+        if (online) {
+            loadOnlineWarehouses();
+        } else {
+            loadWarehouses();
+        }
+    }
+
+    private void loadOnlineWarehouses() {
+        databaseName = AuthPreferences.getDefaultDatabase(this).trim();
+        WarehousesResult saved = WarehousePreferences.get(this);
+        if (!saved.warehouses.isEmpty()
+                && saved.databaseName.trim().equalsIgnoreCase(databaseName)) {
+            showWarehouses(saved.warehouses);
+            return;
+        }
+        View progress = findViewById(R.id.progressSetupWarehouses);
+        progress.setVisibility(View.VISIBLE);
+        WarehouseSync.refresh(this, new WarehouseSync.Callback() {
+            @Override
+            public void onSuccess(WarehousesResult result) {
+                progress.setVisibility(View.GONE);
+                if (result.warehouses.isEmpty()) {
+                    showError(getString(R.string.wholesale_order_no_warehouses));
+                } else {
+                    showWarehouses(result.warehouses);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                progress.setVisibility(View.GONE);
+                showError(message);
+            }
+        });
+    }
+
+    private void showWarehouses(List<WarehouseItem> warehouses) {
+        List<WarehouseItem> sorted = WarehouseItem.sortedForDisplay(warehouses);
+        adapter.submitList(sorted);
+        adapter.setSelected(sorted.get(0)); // Varsayilan depo en ustte.
+        btnContinue.setEnabled(true);
     }
 
     private void loadWarehouses() {
@@ -79,10 +135,7 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
                     return;
                 }
                 databaseName = info.databaseName;
-                List<WarehouseItem> sorted = WarehouseItem.sortedForDisplay(saved.warehouses);
-                adapter.submitList(sorted);
-                adapter.setSelected(sorted.get(0)); // Varsayilan depo en ustte.
-                btnContinue.setEnabled(true);
+                showWarehouses(saved.warehouses);
             });
         });
     }
@@ -99,6 +152,8 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
         OfflineOrder order = OfflineOrder.create(System.currentTimeMillis());
         order.ownerKey = AuthPreferences.getOwnerKey(this);
         order.databaseName = databaseName;
+        order.online = online;
+        order.stockControl = online && stockControl.isEnabled();
         order.companyCode = AuthPreferences.getCompanyCode(this);
         order.customerCode = customer.currAccCode;
         order.customerDescription = customer.currAccDescription;
@@ -110,7 +165,7 @@ public class OfflineOrderSetupActivity extends AppCompatActivity {
         OfflineDatabase.io().execute(() -> {
             OfflineDatabase.dao(this).insertOrder(order);
             runOnUiThread(() -> {
-                startActivity(OfflineOrderScanActivity.intent(this, order.localId));
+                startActivity(OfflineOrderScanActivity.intent(this, order));
                 finish();
             });
         });

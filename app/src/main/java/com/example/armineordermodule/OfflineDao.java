@@ -102,13 +102,13 @@ public abstract class OfflineDao {
 
     @Query("SELECT o.*, (SELECT COUNT(*) FROM order_lines l WHERE l.orderId = o.localId) AS lineCount,"
             + " (SELECT COALESCE(SUM(l.qty), 0) FROM order_lines l WHERE l.orderId = o.localId) AS totalQty"
-            + " FROM orders o WHERE o.ownerKey = :ownerKey"
+            + " FROM orders o WHERE o.ownerKey = :ownerKey AND o.online = :online"
             + " ORDER BY o.status = 'SENT', o.createdAtMillis DESC")
-    abstract List<OfflineOrderSummary> getOrders(String ownerKey);
+    abstract List<OfflineOrderSummary> getOrders(String ownerKey, boolean online);
 
-    @Query("SELECT localId FROM orders WHERE ownerKey = :ownerKey AND status = 'PENDING'"
+    @Query("SELECT localId FROM orders WHERE ownerKey = :ownerKey AND online = :online AND status = 'PENDING'"
             + " ORDER BY createdAtMillis")
-    abstract List<String> getPendingOrderIds(String ownerKey);
+    abstract List<String> getPendingOrderIds(String ownerKey, boolean online);
 
     @Query("DELETE FROM orders WHERE localId = :localId")
     abstract void deleteOrder(String localId);
@@ -139,7 +139,7 @@ public abstract class OfflineDao {
     @Query("DELETE FROM order_lines WHERE id = :lineId")
     abstract void deleteLineById(long lineId);
 
-    enum AddResult { ADDED, NOT_FOUND, QTY_LIMIT, LINE_LIMIT, OTHER_DATABASE, LOCKED }
+    enum AddResult { ADDED, NOT_FOUND, QTY_LIMIT, LINE_LIMIT, STOCK_LIMIT, OTHER_DATABASE, LOCKED }
 
     /** Okutulan barkodu ekler; siparis varsa adedi {@code qty} kadar artirir. */
     @Transaction
@@ -156,10 +156,49 @@ public abstract class OfflineDao {
         if (product == null) {
             return AddResult.NOT_FOUND;
         }
-        OfflineOrderLine existing = getLine(orderId, product.barcode);
+        OfflineOrderLine line = new OfflineOrderLine();
+        line.barcode = product.barcode;
+        line.itemCode = product.itemCode;
+        line.itemDescription = product.itemDescription;
+        line.colorCode = product.colorCode;
+        line.colorDescription = product.colorDescription;
+        line.itemDim1Code = product.itemDim1Code;
+        return addToOrder(order, getLine(orderId, product.barcode), line, qty);
+    }
+
+    /**
+     * Online sipariste okutulan barkodu ekler. Ekleme yapilirsa stok sinirinin ustune cikilmaz.
+     *
+     * @param product sunucudan gelen urun; {@code null} ise yalnizca sipariste olan satir artirilir.
+     * @return {@code product} yokken NOT_FOUND veya STOCK_LIMIT: urun sunucudan sorgulanmali.
+     */
+    @Transaction
+    AddResult addOnlineScan(String orderId, String barcode, @Nullable OfflineOrderLine product,
+                            int qty) {
+        OfflineOrder order = getOrder(orderId);
+        if (order == null || !order.isEditable()) {
+            return AddResult.LOCKED;
+        }
+        if (product != null) {
+            updateStock(orderId, product);
+        }
+        OfflineOrderLine existing = getLine(orderId, barcode);
+        OfflineOrderLine source = product != null ? product : existing;
+        if (source == null) {
+            return AddResult.NOT_FOUND;
+        }
+        return addToOrder(order, existing, source, qty);
+    }
+
+    private AddResult addToOrder(OfflineOrder order, @Nullable OfflineOrderLine existing,
+                                 OfflineOrderLine product, int qty) {
+        String orderId = order.localId;
         int total = (existing != null ? existing.qty : 0) + qty;
         if (qty < 1 || total > MAX_QTY) {
             return AddResult.QTY_LIMIT;
+        }
+        if (exceedsStock(order, product, variantQty(orderId, product) + qty)) {
+            return AddResult.STOCK_LIMIT;
         }
         long scanOrder = nextScanOrder(orderId);
         if (existing != null) {
@@ -169,29 +208,61 @@ public abstract class OfflineDao {
         if (countLines(orderId) >= MAX_LINES) {
             return AddResult.LINE_LIMIT;
         }
-        OfflineOrderLine line = new OfflineOrderLine();
-        line.orderId = orderId;
-        line.barcode = product.barcode;
-        line.itemCode = product.itemCode;
-        line.itemDescription = product.itemDescription;
-        line.colorCode = product.colorCode;
-        line.colorDescription = product.colorDescription;
-        line.itemDim1Code = product.itemDim1Code;
-        line.qty = qty;
-        line.scanOrder = scanOrder;
-        insertLine(line);
+        product.orderId = orderId;
+        product.qty = qty;
+        product.scanOrder = scanOrder;
+        insertLine(product);
         return AddResult.ADDED;
     }
 
-    /** Satirin adedini elle degistirir. Gonderilmis/kilitli sipariste {@code false}. */
+    private static boolean exceedsStock(OfflineOrder order, OfflineOrderLine product, int wanted) {
+        return order.stockControl && product.availableQty != null && wanted > product.availableQty;
+    }
+
+    /** Urunun sipariste toplam adedi; barkodu farkli satirlar dahil. */
+    int variantQty(String orderId, OfflineOrderLine product) {
+        int total = 0;
+        for (OfflineOrderLine line : getLines(orderId)) {
+            if (line.variantKey().equals(product.variantKey())) {
+                total += line.qty;
+            }
+        }
+        return total;
+    }
+
+    @Query("UPDATE order_lines SET availableQty = :availableQty WHERE id = :lineId")
+    abstract void updateLineStock(long lineId, @Nullable Double availableQty);
+
+    /** Urunun yeni ogrenilen stogunu, siparisteki butun satirlarina yazar. */
     @Transaction
-    boolean setQty(String orderId, OfflineOrderLine line, int qty) {
+    void updateStock(String orderId, OfflineOrderLine product) {
+        for (OfflineOrderLine line : getLines(orderId)) {
+            if (line.variantKey().equals(product.variantKey())) {
+                updateLineStock(line.id, product.availableQty);
+            }
+        }
+    }
+
+    /**
+     * Satirin adedini elle degistirir. Azaltmak her zaman serbesttir; artirirken stok siniri uygulanir.
+     *
+     * @return ADDED, QTY_LIMIT, STOCK_LIMIT veya (gonderilmis, kilitli, silinmis satir) LOCKED.
+     */
+    @Transaction
+    AddResult setQty(String orderId, String barcode, int qty) {
         OfflineOrder order = getOrder(orderId);
-        if (order == null || !order.isEditable() || qty < 1 || qty > MAX_QTY) {
-            return false;
+        OfflineOrderLine line = getLine(orderId, barcode);
+        if (order == null || !order.isEditable() || line == null) {
+            return AddResult.LOCKED;
+        }
+        if (qty < 1 || qty > MAX_QTY) {
+            return AddResult.QTY_LIMIT;
+        }
+        if (qty > line.qty && exceedsStock(order, line, variantQty(orderId, line) - line.qty + qty)) {
+            return AddResult.STOCK_LIMIT;
         }
         updateLine(line.id, qty, line.scanOrder);
-        return true;
+        return AddResult.ADDED;
     }
 
     @Transaction

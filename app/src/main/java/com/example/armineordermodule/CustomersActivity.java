@@ -26,6 +26,9 @@ public class CustomersActivity extends AppCompatActivity {
     /** true ise: musteriye dokununca detay yerine WholesaleOrderActivity acilir (siparis akisi). */
     public static final String EXTRA_SELECT_MODE = "extra_select_mode";
 
+    /** {@link #EXTRA_SELECT_MODE} ile: RFID siparisi yerine barkodlu online siparis acilir. */
+    static final String EXTRA_BARCODE_ORDER = "extra_barcode_order";
+
     private static final int PAGE_SIZE = 200;
     private static final int MIN_SEARCH_LENGTH = 3;
     private static final long SEARCH_DEBOUNCE_MS = 350L;
@@ -171,9 +174,13 @@ public class CustomersActivity extends AppCompatActivity {
 
     private void onCustomerClicked(CustomerItem customer) {
         if (selectMode) {
-            Intent intent = new Intent(this, WholesaleOrderSetupActivity.class);
-            intent.putExtra(WholesaleOrderSetupActivity.EXTRA_CUSTOMER, customer);
-            startActivity(intent);
+            if (getIntent().getBooleanExtra(EXTRA_BARCODE_ORDER, false)) {
+                startActivity(OfflineOrderSetupActivity.intent(this, customer, true));
+            } else {
+                Intent intent = new Intent(this, WholesaleOrderSetupActivity.class);
+                intent.putExtra(WholesaleOrderSetupActivity.EXTRA_CUSTOMER, customer);
+                startActivity(intent);
+            }
             // Musteri secildi; geri tusu arama ekranina degil dogrudan siparis listesine donsun.
             finish();
             return;

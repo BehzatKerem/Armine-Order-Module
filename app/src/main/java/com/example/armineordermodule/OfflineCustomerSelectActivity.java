@@ -1,6 +1,5 @@
 package com.example.armineordermodule;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -33,8 +32,7 @@ public class OfflineCustomerSelectActivity extends AppCompatActivity {
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
         adapter = new CustomerListAdapter(customer -> {
-            startActivity(new Intent(this, OfflineOrderSetupActivity.class)
-                    .putExtra(OfflineOrderSetupActivity.EXTRA_CUSTOMER, customer));
+            startActivity(OfflineOrderSetupActivity.intent(this, customer, false));
             finish();
         });
         RecyclerView list = findViewById(R.id.rvCustomers);

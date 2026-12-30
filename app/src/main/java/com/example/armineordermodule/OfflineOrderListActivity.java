@@ -1,8 +1,10 @@
 package com.example.armineordermodule;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -14,15 +16,17 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
 
-/** Offline siparisler: gonderilmeyenler ustte, gonderilenler altta. */
+/** Barkodla alinan siparisler (offline veya online): gonderilmeyenler ustte, gonderilenler altta. */
 public class OfflineOrderListActivity extends AppCompatActivity {
+
+    private static final String EXTRA_ONLINE = "extra_online";
 
     private final OfflineOrderListAdapter adapter =
             new OfflineOrderListAdapter(new OfflineOrderListAdapter.Listener() {
                 @Override
                 public void onOpen(OfflineOrder order) {
                     startActivity(OfflineOrderScanActivity.intent(
-                            OfflineOrderListActivity.this, order.localId));
+                            OfflineOrderListActivity.this, order));
                 }
 
                 @Override
@@ -39,11 +43,20 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     private MaterialButton btnSendAll;
     private View tvEmpty;
     private SendingDialog sendingDialog;
+    private boolean online;
+
+    static Intent intent(Context context, boolean online) {
+        return new Intent(context, OfflineOrderListActivity.class).putExtra(EXTRA_ONLINE, online);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        online = getIntent().getBooleanExtra(EXTRA_ONLINE, false);
         setContentView(R.layout.activity_offline_order_list);
+        if (online) {
+            ((TextView) findViewById(R.id.tvTitle)).setText(R.string.menu_wholesale_order);
+        }
         btnSendAll = findViewById(R.id.btnSendAll);
         tvEmpty = findViewById(R.id.tvOrdersEmpty);
         sendingDialog = new SendingDialog(this);
@@ -70,7 +83,7 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     private void reload() {
         OfflineDatabase.io().execute(() -> {
             List<OfflineOrderSummary> orders = OfflineDatabase.dao(this)
-                    .getOrders(AuthPreferences.getOwnerKey(this));
+                    .getOrders(AuthPreferences.getOwnerKey(this), online);
             int pending = 0;
             for (OfflineOrderSummary summary : orders) {
                 if (OfflineOrder.STATUS_PENDING.equals(summary.order.status)) {
@@ -88,6 +101,16 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     }
 
     private void startNewOrder() {
+        if (online) {
+            if (NetworkStatus.isOnline(this)) {
+                startActivity(new Intent(this, CustomersActivity.class)
+                        .putExtra(CustomersActivity.EXTRA_SELECT_MODE, true)
+                        .putExtra(CustomersActivity.EXTRA_BARCODE_ORDER, true));
+            } else {
+                Toast.makeText(this, R.string.offline_error_connection, Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         OfflineDatabase.io().execute(() -> {
             OfflineDataInfo info = OfflineDatabase.dao(this).getInfo();
             runOnUiThread(() -> {
@@ -143,7 +166,7 @@ public class OfflineOrderListActivity extends AppCompatActivity {
         if (localId != null) {
             OfflineOrderSender.send(this, localId, callback);
         } else {
-            OfflineOrderSender.sendAllPending(this, callback);
+            OfflineOrderSender.sendAllPending(this, online, callback);
         }
     }
 

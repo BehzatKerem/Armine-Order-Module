@@ -7,7 +7,9 @@ import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -37,6 +39,8 @@ final class OfflineOrderSender {
     static final class Summary {
         int sent;
         int total;
+        /** Son siparis kesin reddedildi: duzeltilip yeniden gonderilebilir. */
+        boolean rejected;
         @Nullable
         String error;
     }
@@ -53,24 +57,26 @@ final class OfflineOrderSender {
     }
 
     static void send(Context context, String localId, Callback callback) {
-        run(context, localId, callback);
+        run(context, localId, false, callback);
     }
 
-    static void sendAllPending(Context context, Callback callback) {
-        run(context, null, callback);
+    static void sendAllPending(Context context, boolean online, Callback callback) {
+        run(context, null, online, callback);
     }
 
-    private static void run(Context context, @Nullable String localId, Callback callback) {
+    private static void run(Context context, @Nullable String localId, boolean online,
+                            Callback callback) {
         Context app = context.getApplicationContext();
         EXECUTOR.execute(() -> {
             OfflineDao dao = OfflineDatabase.dao(app);
             List<String> ids = localId != null
                     ? java.util.Collections.singletonList(localId)
-                    : dao.getPendingOrderIds(AuthPreferences.getOwnerKey(app));
+                    : dao.getPendingOrderIds(AuthPreferences.getOwnerKey(app), online);
             Summary summary = new Summary();
             summary.total = ids.size();
             for (String id : ids) {
                 Outcome outcome = sendOne(app, dao, id, summary);
+                summary.rejected = outcome == Outcome.REJECTED;
                 if (outcome == Outcome.SENT) {
                     summary.sent++;
                 } else if (outcome == Outcome.NOT_PROCESSED) {
@@ -91,7 +97,8 @@ final class OfflineOrderSender {
 
         OfflineApiClient.Result result;
         try {
-            result = OfflineApiClient.post(app, OfflineApiClient.ORDER_CREATE,
+            result = OfflineApiClient.post(app, order.online
+                            ? OfflineApiClient.ONLINE_ORDER_CREATE : OfflineApiClient.ORDER_CREATE,
                     order.toApiJson(dao.getLines(localId)));
         } catch (JSONException e) {
             result = new OfflineApiClient.Result();
@@ -110,6 +117,9 @@ final class OfflineOrderSender {
             dao.markReview(localId, result.data.optInt("headerId", 0), review);
             return outcome;
         }
+        if (order.online && outcome == Outcome.REJECTED && result.success) {
+            saveStockIssues(dao, localId, result.data.optJSONArray("stockIssues"));
+        }
         // 200 yanitinda message sabittir; Nebim'in hatasi statusMessage alanindadir.
         String message = result.success
                 ? OfflineApiClient.string(result.data, "statusMessage") : result.message;
@@ -119,6 +129,16 @@ final class OfflineOrderSender {
         summary.error = message;
         dao.updateSendState(localId, uncertainAfter(outcome, order.sendUncertain), message);
         return outcome;
+    }
+
+    /** Yetmeyen urunlerin guncel stogunu satirlara yazar; okutma ekrani bunlari kirmizi gosterir. */
+    private static void saveStockIssues(OfflineDao dao, String localId, @Nullable JSONArray issues) {
+        for (int i = 0; issues != null && i < issues.length(); i++) {
+            JSONObject issue = issues.optJSONObject(i);
+            if (issue != null) {
+                dao.updateStock(localId, OnlineOrderScan.parseProduct(issue));
+            }
+        }
     }
 
     /** @param nebimStatus basarili yanittaki {@code data.status}; yoksa bos. */

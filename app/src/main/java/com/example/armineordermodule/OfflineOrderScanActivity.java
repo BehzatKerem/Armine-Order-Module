@@ -22,15 +22,19 @@ import com.example.armineordermodule.rfid.RfidConnectionManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Offline siparisin 3. adimi: barkod okutma. Her okutma aninda veritabanina yazilir; uygulama
- * kapansa da kaybolmaz. RFID okuyucu kullanilmaz ({@link RfidConnectionManager}'dan sadece
+ * Barkodla alinan siparisin 3. adimi: okutma. Her okutma aninda veritabanina yazilir; uygulama
+ * kapansa da kaybolmaz. Online sipariste urun ve stok sunucudan gelir ({@link OnlineOrderScan}). RFID okuyucu kullanilmaz ({@link RfidConnectionManager}'dan sadece
  * ses calinir).
  */
 public class OfflineOrderScanActivity extends AppCompatActivity {
 
     private static final String EXTRA_LOCAL_ID = "extra_local_id";
+    private static final String EXTRA_ONLINE = "extra_online";
 
     private interface TextAction {
         /** @return true ise pencere kapanir. */
@@ -47,9 +51,17 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     /** Pencere acikken okutulan barkod sessizce eklenmez; kullanici uyarilir. */
     private AlertDialog openDialog;
     private boolean saving;
+    private boolean online;
+    /** Online okutmalar sirayla sorgulanir; veritabani thread'i agi beklemesin diye ayridir. */
+    private final ExecutorService onlineScans = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    /** Sunucu yaniti beklenen okutma sayisi. */
+    private int waitingScans;
 
-    static Intent intent(Context context, String localId) {
-        return new Intent(context, OfflineOrderScanActivity.class).putExtra(EXTRA_LOCAL_ID, localId);
+    static Intent intent(Context context, OfflineOrder order) {
+        return new Intent(context, OfflineOrderScanActivity.class)
+                .putExtra(EXTRA_LOCAL_ID, order.localId)
+                .putExtra(EXTRA_ONLINE, order.online);
     }
 
     @Override
@@ -60,11 +72,15 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
             finish();
             return;
         }
+        online = getIntent().getBooleanExtra(EXTRA_ONLINE, false);
         setContentView(R.layout.activity_offline_order_scan);
         etQty = findViewById(R.id.etScanQty);
         tvResult = findViewById(R.id.tvScanResult);
         tvTotal = findViewById(R.id.tvScanTotal);
         btnSave = findViewById(R.id.btnSaveOrder);
+        if (online) {
+            ((TextView) btnSave).setText(R.string.offline_orders_send);
+        }
         sendingDialog = new SendingDialog(this);
 
         adapter = new OfflineOrderLineAdapter(new OfflineOrderLineAdapter.Listener() {
@@ -100,6 +116,8 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        closed.set(true);
+        onlineScans.shutdownNow();
         if (openDialog != null) {
             openDialog.dismiss();
         }
@@ -128,6 +146,10 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
             reject(getString(R.string.offline_scan_qty_invalid, OfflineDao.MAX_QTY));
             return;
         }
+        if (online) {
+            addOnline(barcode, qty);
+            return;
+        }
         OfflineDatabase.io().execute(() -> {
             OfflineDao dao = OfflineDatabase.dao(this);
             OfflineDao.AddResult result = dao.addScan(localId, barcode, qty);
@@ -140,30 +162,74 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
         });
     }
 
+    private void addOnline(String barcode, int qty) {
+        waitingScans++;
+        tvResult.setText(getString(R.string.online_scan_checking, barcode));
+        tvResult.setBackgroundColor(ContextCompat.getColor(this, R.color.menu_card_stroke));
+        tvResult.setTextColor(ContextCompat.getColor(this, R.color.login_title));
+        onlineScans.execute(() -> {
+            if (closed.get()) {
+                return;
+            }
+            OnlineOrderScan.Outcome outcome =
+                    OnlineOrderScan.add(this, localId, barcode, qty, closed);
+            OfflineDao dao = OfflineDatabase.dao(this);
+            OfflineOrder order = dao.getOrder(localId);
+            List<OfflineOrderLine> lines = dao.getLines(localId);
+            runOnUiThread(() -> {
+                waitingScans--;
+                if (closed.get()) {
+                    return;
+                }
+                render(order, lines);
+                if (outcome.result == OfflineDao.AddResult.ADDED) {
+                    showAddResult(outcome.result, barcode, qty, lines);
+                } else {
+                    reject(onlineError(outcome, barcode));
+                }
+            });
+        });
+    }
+
+    private String onlineError(OnlineOrderScan.Outcome outcome, String barcode) {
+        if (outcome.result == null) {
+            return getString(R.string.online_scan_not_checked, barcode, outcome.error);
+        }
+        if (outcome.result == OfflineDao.AddResult.STOCK_LIMIT && outcome.product != null) {
+            String name = OfflineOrderLineAdapter.name(outcome.product);
+            double stock = outcome.product.availableQty != null ? outcome.product.availableQty : 0;
+            return stock <= 0 ? getString(R.string.online_scan_no_stock, name)
+                    : getString(R.string.online_scan_stock_limit, name,
+                            OfflineOrderLineAdapter.formatStock(stock), outcome.orderedQty);
+        }
+        return addError(outcome.result, barcode);
+    }
+
     private void showAddResult(OfflineDao.AddResult result, String barcode, int qty,
                                List<OfflineOrderLine> lines) {
+        if (result != OfflineDao.AddResult.ADDED) {
+            reject(addError(result, barcode));
+            return;
+        }
+        RfidConnectionManager.playBeep();
+        tvResult.setText(getString(R.string.offline_scan_added, qty,
+                OfflineOrderLineAdapter.name(lines.get(0))));
+        tvResult.setBackgroundColor(ContextCompat.getColor(this, R.color.rfid_status_connected));
+        tvResult.setTextColor(ContextCompat.getColor(this, R.color.white));
+    }
+
+    private String addError(OfflineDao.AddResult result, String barcode) {
         switch (result) {
-            case ADDED:
-                RfidConnectionManager.playBeep();
-                tvResult.setText(getString(R.string.offline_scan_added, qty,
-                        OfflineOrderLineAdapter.name(lines.get(0))));
-                tvResult.setBackgroundColor(ContextCompat.getColor(this, R.color.rfid_status_connected));
-                tvResult.setTextColor(ContextCompat.getColor(this, R.color.white));
-                break;
             case NOT_FOUND:
-                reject(getString(R.string.offline_scan_not_found, barcode));
-                break;
+                return getString(R.string.offline_scan_not_found, barcode);
             case QTY_LIMIT:
-                reject(getString(R.string.offline_scan_qty_limit, OfflineDao.MAX_QTY));
-                break;
+                return getString(R.string.offline_scan_qty_limit, OfflineDao.MAX_QTY);
             case LINE_LIMIT:
-                reject(getString(R.string.offline_scan_line_limit, OfflineDao.MAX_LINES));
-                break;
+                return getString(R.string.offline_scan_line_limit, OfflineDao.MAX_LINES);
             case OTHER_DATABASE:
-                reject(getString(R.string.offline_scan_other_database));
-                break;
+                return getString(R.string.offline_scan_other_database);
             default:
-                reject(getString(R.string.offline_scan_locked));
+                return getString(R.string.offline_scan_locked);
         }
     }
 
@@ -190,9 +256,15 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     }
 
     private void stepQty(int delta) {
-        int next = Math.max(1, Math.min(OfflineDao.MAX_QTY, currentQty() + delta));
-        etQty.setText(String.valueOf(next));
-        etQty.setSelection(etQty.length());
+        stepQty(etQty, delta);
+    }
+
+    private static void stepQty(EditText input, int delta) {
+        int current = parseQty(input.getText().toString());
+        int next = Math.max(1, Math.min(OfflineDao.MAX_QTY, current + delta));
+        input.setError(null);
+        input.setText(String.valueOf(next));
+        input.setSelection(input.length());
     }
 
     // --- Liste ---
@@ -220,7 +292,7 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
         boolean editable = order.isEditable();
         findViewById(R.id.panelScanInput).setVisibility(editable ? View.VISIBLE : View.GONE);
         btnSave.setVisibility(editable ? View.VISIBLE : View.GONE);
-        adapter.submitList(lines, editable);
+        adapter.submitList(lines, editable, order.stockControl);
 
         int total = 0;
         for (OfflineOrderLine line : lines) {
@@ -241,17 +313,68 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     }
 
     private void showQtyDialog(OfflineOrderLine line) {
-        showInputDialog(R.string.offline_scan_edit_qty, R.string.offline_ok,
-                String.valueOf(line.qty), InputType.TYPE_CLASS_NUMBER, text -> {
-                    int qty = parseQty(text);
-                    if (qty < 1) {
-                        return false;
-                    }
-                    OfflineDatabase.io().execute(() ->
-                            OfflineDatabase.dao(this).setQty(localId, line, qty));
-                    reload();
-                    return true;
-                });
+        if (saving || (openDialog != null && openDialog.isShowing())) {
+            return; // Satira iki kez hizli dokunuldu.
+        }
+        View view = getLayoutInflater().inflate(R.layout.dialog_offline_qty, null);
+        ((TextView) view.findViewById(R.id.tvQtyProduct))
+                .setText(OfflineOrderLineAdapter.detail(line));
+        EditText input = view.findViewById(R.id.etDialogQty);
+        input.setText(String.valueOf(line.qty));
+        view.findViewById(R.id.btnDialogQtyMinus).setOnClickListener(v -> stepQty(input, -1));
+        view.findViewById(R.id.btnDialogQtyPlus).setOnClickListener(v -> stepQty(input, 1));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(OfflineOrderLineAdapter.name(line))
+                .setView(view)
+                .setPositiveButton(R.string.offline_ok, null)
+                .setNegativeButton(R.string.offline_cancel, null)
+                .create();
+        openDialog = dialog;
+        dialog.show();
+        input.requestFocus();
+        View ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        ok.setOnClickListener(v -> {
+            int qty = parseQty(input.getText().toString());
+            if (qty < 1) {
+                input.setError(getString(R.string.offline_scan_edit_qty_invalid, OfflineDao.MAX_QTY));
+                return;
+            }
+            if (online) {
+                setOnlineQty(dialog, input, ok, line, qty);
+                return;
+            }
+            OfflineDatabase.io().execute(() ->
+                    OfflineDatabase.dao(this).setQty(localId, line.barcode, qty));
+            reload();
+            dialog.dismiss();
+        });
+        input.setOnEditorActionListener((v, actionId, event) -> ok.performClick());
+    }
+
+    /** Stok yetmezse adet degismez ve pencere acik kalir. */
+    private void setOnlineQty(AlertDialog dialog, EditText input, View ok, OfflineOrderLine line,
+                              int qty) {
+        ok.setEnabled(false);
+        onlineScans.execute(() -> {
+            OnlineOrderScan.Outcome outcome =
+                    OnlineOrderScan.setQty(this, localId, line.barcode, qty, closed);
+            runOnUiThread(() -> {
+                if (closed.get()) {
+                    return;
+                }
+                reload();
+                if (outcome.result == OfflineDao.AddResult.ADDED) {
+                    dialog.dismiss();
+                    return;
+                }
+                ok.setEnabled(true);
+                String error = onlineError(outcome, line.barcode);
+                reject(error);
+                input.setError(error);
+                input.requestFocus();
+            });
+        });
     }
 
     private void showInputDialog(int title, int confirm, String value, int inputType,
@@ -300,6 +423,10 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
         if (saving) {
             return;
         }
+        if (waitingScans > 0) {
+            Toast.makeText(this, R.string.online_scan_wait, Toast.LENGTH_SHORT).show();
+            return;
+        }
         saving = true;
         btnSave.setEnabled(false);
         OfflineDatabase.io().execute(() -> {
@@ -335,7 +462,16 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
                     .setMessage(getString(R.string.offline_scan_saved_not_sent,
                             summary.error != null ? summary.error : ""))
                     .setCancelable(false)
-                    .setPositiveButton(R.string.offline_ok, (dialog, which) -> finish())
+                    .setPositiveButton(R.string.offline_ok, (dialog, which) -> {
+                        if (online && summary.rejected) {
+                            // Kesin red: siparis burada duzeltilip yeniden gonderilir.
+                            saving = false;
+                            btnSave.setEnabled(true);
+                            reload();
+                        } else {
+                            finish();
+                        }
+                    })
                     .show();
         });
     }
@@ -343,6 +479,11 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     private void leave() {
         if (saving) {
             return;
+        }
+        closed.set(true);
+        if (waitingScans > 0) {
+            Toast.makeText(this, getString(R.string.online_scan_left_waiting, waitingScans),
+                    Toast.LENGTH_LONG).show();
         }
         OfflineDatabase.io().execute(() -> {
             OfflineDao dao = OfflineDatabase.dao(this);

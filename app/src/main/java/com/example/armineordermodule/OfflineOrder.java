@@ -16,7 +16,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** Barkodla alinan toptan siparis. RFID siparisinden ({@link WholesaleOrder}) bagimsizdir. */
+/**
+ * Barkodla alinan toptan siparis; {@link #online} ise urun ve stok sunucudan sorgulanir, degilse
+ * cihaza indirilmis listeden. RFID siparisinden ({@link WholesaleOrder}) bagimsizdir.
+ */
 @Entity(tableName = "orders", indices = {@Index(value = "orderGuid", unique = true)})
 public class OfflineOrder {
 
@@ -40,6 +43,10 @@ public class OfflineOrder {
     public String orderGuid = UUID.randomUUID().toString();
     @NonNull
     public String ownerKey = "";
+    /** Barkod Terminal siparisi. Bkz. docs/BARKOD_TERMINAL_API.md. */
+    public boolean online;
+    /** Yalnizca online sipariste: stoktan fazlasi eklenmez. */
+    public boolean stockControl;
     @NonNull
     public String databaseName = "";
     @NonNull
@@ -90,7 +97,10 @@ public class OfflineOrder {
         return !isSent() && !isInReview() && !sendUncertain;
     }
 
-    /** WholesaleCreate govdesi. Bkz. docs/OFFLINE_SIPARIS_API.md Bolum 5. */
+    /**
+     * WholesaleCreate govdesi. Bkz. docs/OFFLINE_SIPARIS_API.md Bolum 5 ve
+     * docs/BARKOD_TERMINAL_API.md Bolum 6.
+     */
     JSONObject toApiJson(List<OfflineOrderLine> lines) throws JSONException {
         JSONArray linesJson = new JSONArray();
         // Liste son okutulan ustte gelir; Nebim'e okutma sirasiyla gider.
@@ -98,7 +108,7 @@ public class OfflineOrder {
             OfflineOrderLine line = lines.get(i);
             linesJson.put(new JSONObject().put("barcode", line.barcode).put("quantity", line.qty));
         }
-        return new JSONObject()
+        JSONObject json = new JSONObject()
                 .put("orderGuid", orderGuid)
                 .put("customerCode", customerCode)
                 .put("companyCode", companyCode)
@@ -108,5 +118,9 @@ public class OfflineOrder {
                 .put("description", description)
                 .put("databaseName", databaseName)
                 .put("lines", linesJson);
+        if (online) {
+            json.put("stockControl", stockControl);
+        }
+        return json;
     }
 }

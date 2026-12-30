@@ -488,6 +488,9 @@
     <!-- Offline toptan siparis (Zebra barkod terminali). Bkz. docs/OFFLINE_SIPARIS_API.md -->
     <string name="rfid_reader_type_none">RFID yok</string>
     <string name="menu_offline_order">Offline Toptan Sipariş</string>
+    <string name="menu_warehouse_counting">Ofis Depo Sayım</string>
+    <string name="main_menu_no_network">İnternet bağlantısı yok. Bu menü internet olmadan açılamaz.</string>
+    <string name="main_menu_not_ready">Bu bölüm henüz hazır değil.</string>
     <string name="menu_offline_settings">Offline Ayarlar</string>
     <string name="offline_ok">Tamam</string>
     <string name="offline_cancel">Vazgeç</string>
@@ -518,7 +521,7 @@
     <string name="offline_error_connection">Sunucuya bağlanılamadı. İnternet bağlantısını kontrol edin.</string>
     <string name="offline_error_no_response">Sunucudan yanıt alınamadı.</string>
     <string name="offline_error_session">Oturum geçersiz. Profil ekranından çıkış yapıp tekrar giriş yapın. Siparişler cihazda kalır.</string>
-    <string name="offline_error_endpoint_missing">Sunucuda offline sipariş servisi bulunamadı (HTTP %1$d).</string>
+    <string name="offline_error_endpoint_missing">Sunucuda istenen servis bulunamadı (HTTP %1$d).</string>
     <string name="offline_error_server">Sunucu hatası (HTTP %1$d).</string>
     <string name="offline_error_review">Siparişin Nebim\'de oluşup oluşmadığı bilinmiyor. Merkez kontrol edecek, yeniden sipariş açmayın.</string>
     <string name="offline_error_not_confirmed">Sunucu siparişin Nebim\'e aktarıldığını onaylamadı.</string>
@@ -576,6 +579,14 @@
     <string name="offline_scan_draft_saved">Taslak olarak saklandı.</string>
     <string name="offline_scan_saved_offline">İnternet yok. Sipariş cihaza kaydedildi, gönderim bekliyor.</string>
     <string name="offline_scan_saved_not_sent">Sipariş cihaza kaydedildi, Nebim\'e aktarımı onaylanmadı.\n%1$s</string>
-    <string name="offline_scan_edit_qty">Adedi değiştir</string>
+    <string name="offline_scan_edit_qty_invalid">Adet 1 ile %1$d arasında olmalı.</string>
+    <string name="online_scan_checking">Sorgulanıyor: %1$s</string>
+    <string name="online_scan_no_stock">Stok yok, eklenmedi.\n%1$s</string>
+    <string name="online_scan_stock_limit">Stok yetersiz, eklenmedi. Stok: %2$s, siparişte: %3$d\n%1$s</string>
+    <string name="online_scan_not_checked">Eklenmedi: %1$s\n%2$s</string>
+    <string name="online_scan_wait">Okutulan barkod sorgulanıyor, biraz bekleyin.</string>
+    <string name="online_scan_left_waiting">Sorgusu bitmeyen %1$d barkod eklenmedi.</string>
+    <string name="online_line_stock">Stok: %1$s</string>
+    <string name="online_line_stock_short">Stok yetersiz: %1$s</string>
     <string name="offline_scan_delete_line">Satır silinsin mi?</string>
 </resources>

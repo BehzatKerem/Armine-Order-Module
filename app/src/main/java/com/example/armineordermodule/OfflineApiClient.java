@@ -9,6 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import okhttp3.HttpUrl;
@@ -19,16 +20,19 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
- * /api/FrogMobileHandheldOfflineWholesaleOrder cagrilari. Bloklar; arka plan thread'inden cagrilir.
- * Bkz. docs/OFFLINE_SIPARIS_API.md.
+ * Barkodlu terminalin sunucu cagrilari. Bloklar; arka plan thread'inden cagrilir.
+ * Bkz. docs/OFFLINE_SIPARIS_API.md ve docs/BARKOD_TERMINAL_API.md.
  */
 final class OfflineApiClient {
 
-    static final String CUSTOMERS = "Customers";
-    static final String BARCODES = "Barcodes";
-    static final String ORDER_CREATE = "WholesaleCreate";
+    static final String CUSTOMERS = "/api/FrogMobileHandheldOfflineWholesaleOrder/Customers";
+    static final String BARCODES = "/api/FrogMobileHandheldOfflineWholesaleOrder/Barcodes";
+    static final String ORDER_CREATE = "/api/FrogMobileHandheldOfflineWholesaleOrder/WholesaleCreate";
+    static final String ONLINE_PRODUCT = "/api/FrogMobileBarcodeTerminal/GetProduct";
+    static final String ONLINE_ORDER_CREATE = "/api/FrogMobileBarcodeTerminal/WholesaleCreate";
 
-    private static final String BASE_PATH = "/api/FrogMobileHandheldOfflineWholesaleOrder/";
+    /** Kullanici okutma ekraninda beklerken yapilan sorgunun en uzun suresi. */
+    private static final int QUICK_TIMEOUT_SECONDS = 15;
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 
     private OfflineApiClient() {
@@ -50,11 +54,16 @@ final class OfflineApiClient {
      */
     static Result getPage(Context context, String endpoint, String after, int pageSize,
                           String since) {
-        return call(context, endpoint, after, pageSize, since, null);
+        return call(context, endpoint, after, pageSize, since, null, false);
     }
 
     static Result post(Context context, String endpoint, JSONObject body) {
-        return call(context, endpoint, null, 0, "", body);
+        return call(context, endpoint, null, 0, "", body, false);
+    }
+
+    /** Kisa sureli sorgu; kayit olusturan isteklerde kullanilmaz. */
+    static Result query(Context context, String endpoint, JSONObject body) {
+        return call(context, endpoint, null, 0, "", body, true);
     }
 
     static HttpUrl pageUrl(String url, String after, int pageSize, String since) {
@@ -69,7 +78,8 @@ final class OfflineApiClient {
 
     /** {@code body} null ise GET. */
     private static Result call(Context context, String endpoint, @Nullable String after,
-                               int pageSize, String since, @Nullable JSONObject body) {
+                               int pageSize, String since, @Nullable JSONObject body,
+                               boolean quick) {
         Result result = new Result();
         Request request;
         try {
@@ -78,7 +88,7 @@ final class OfflineApiClient {
             if (TextUtils.isEmpty(base)) {
                 throw new IllegalArgumentException("Empty server url");
             }
-            String url = base + BASE_PATH + endpoint;
+            String url = base + endpoint;
             Request.Builder builder = new Request.Builder()
                     .addHeader("Authorization", "Bearer " + AuthPreferences.getToken(context));
             if (body == null) {
@@ -96,6 +106,7 @@ final class OfflineApiClient {
         // istek sunucuya gitmemistir.
         AtomicBoolean connected = new AtomicBoolean(false);
         OkHttpClient client = ApiHttpClient.getLongRunning().newBuilder()
+                .callTimeout(quick ? QUICK_TIMEOUT_SECONDS : 0, TimeUnit.SECONDS)
                 .addNetworkInterceptor(chain -> {
                     connected.set(true);
                     return chain.proceed(chain.request());
