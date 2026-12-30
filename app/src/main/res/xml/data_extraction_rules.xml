@@ -9,7 +9,12 @@
         <include .../>
         <exclude .../>
         -->
+        <!-- Offline musteri ve siparis verisi cihazdan cikmaz. -->
+        <exclude domain="database" path="armine_offline.db" />
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="armine_offline.db" />
+    </device-transfer>
     <!--
     <device-transfer>
         <include .../>

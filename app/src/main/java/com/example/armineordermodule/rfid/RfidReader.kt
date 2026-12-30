@@ -62,7 +62,10 @@ enum class RfidReaderType(val prefValue: String) {
     BLD("bld"),
 
     /** Chainway C5: Keyboard Emulator (`com.rscja.scanner`) broadcast'leri. */
-    CHAINWAY("chainway");
+    CHAINWAY("chainway"),
+
+    /** RFID donanimi olmayan barkodlu terminal (Zebra TC21/TC22). Hicbir RFID SDK'si yuklenmez. */
+    NONE("none");
 
     companion object {
         @JvmStatic

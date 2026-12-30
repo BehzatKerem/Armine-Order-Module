@@ -26,9 +26,16 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 2
-        versionName = "2.9"
+        versionName = "2.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                // Sema dosyalari surum gecislerinde (migration) gerekir; git'e eklenir.
+                arguments["room.schemaLocation"] = "$projectDir/schemas"
+            }
+        }
     }
 
     signingConfigs {
@@ -79,6 +86,9 @@ dependencies {
     implementation(libs.material)
     implementation(libs.okhttp)
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    // Room siniflari Java'dir; bu yuzden KSP yerine annotationProcessor yeterlidir.
+    implementation(libs.androidx.room.runtime)
+    annotationProcessor(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

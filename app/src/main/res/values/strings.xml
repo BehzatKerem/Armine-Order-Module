@@ -5,9 +5,7 @@
     <string name="main_menu_header">Armine</string>
     <string name="main_menu_subtitle">Siparis ve depo islemleri</string>
     <string name="login_brand">Armine</string>
-    <string name="menu_products">Urunler</string>
-    <string name="menu_customers">Musteriler</string>
-    <string name="menu_warehouses">Depolarim</string>
+    <string name="menu_warehouses">Depolarım</string>
     <string name="menu_wholesale_order">Toptan Sipariş</string>
     <string name="menu_warehouse_transfer">Depo Transferi</string>
     <string name="warehouse_transfer_title">Depo Transferi</string>
@@ -103,7 +101,6 @@
     <string name="warehouse_transfer_not_found">Kayıtlı transfer bulunamadı.</string>
     <string name="menu_rfid_counting">RFID Sayım</string>
     <string name="menu_rfid_scan">RFID Tarama (Test)</string>
-    <string name="menu_coming_soon">Yakinda eklenecek</string>
 
     <string name="inventory_title">Sayım Menüsü</string>
     <string name="inventory_new">Yeni Sayım</string>
@@ -488,4 +485,97 @@
     <string name="rfid_tag_details">RSSI: %1$d  |  Anten: %2$d  |  Okuma: %3$d</string>
     <string name="rfid_trigger_hint">Fiziksel tetik tusu da taramayi baslatir/durdurur (test asamasi).</string>
     <string name="rfid_empty_hint">Henuz etiket okunmadi. Baglanip taramayi baslatin.</string>
+    <!-- Offline toptan siparis (Zebra barkod terminali). Bkz. docs/OFFLINE_SIPARIS_API.md -->
+    <string name="rfid_reader_type_none">RFID yok</string>
+    <string name="menu_offline_order">Offline Toptan Sipariş</string>
+    <string name="menu_offline_settings">Offline Ayarlar</string>
+    <string name="offline_ok">Tamam</string>
+    <string name="offline_cancel">Vazgeç</string>
+    <string name="offline_delete">Sil</string>
+
+    <string name="offline_settings_title">Offline Ayarlar</string>
+    <string name="offline_settings_help">Müşteri, barkod ve depo bilgileri cihaza indirilir. Sipariş alırken internet gerekmez.</string>
+    <string name="offline_settings_empty">Henüz veri indirilmedi.</string>
+    <string name="offline_settings_info">Müşteri: %1$d\nBarkod: %2$d\nDepo: %3$d\nVeritabanı: %4$s\nTam indirme: %5$s\nBarkod güncelleme: %6$s</string>
+    <string name="offline_settings_download">Tümünü Yeniden İndir</string>
+    <string name="offline_settings_new_barcodes">Yeni Barkodları Al</string>
+    <string name="offline_sync_new_barcodes">Yeni barkodlar kontrol ediliyor…</string>
+    <string name="offline_sync_new_barcodes_added">%1$d yeni barkod eklendi.</string>
+    <string name="offline_sync_new_barcodes_none">Yeni barkod yok, liste güncel.</string>
+    <string name="offline_sync_full_required">Önce bir kez \"Tümünü Yeniden İndir\" yapın.</string>
+    <string name="offline_sync_warehouses">Depolar indiriliyor…</string>
+    <string name="offline_sync_customers">Müşteriler indiriliyor… %1$d / %2$d</string>
+    <string name="offline_sync_barcodes">Barkodlar indiriliyor… %1$d / %2$d</string>
+    <string name="offline_sync_saving">Cihaza kaydediliyor…</string>
+    <string name="offline_sync_done">Veriler güncellendi.</string>
+    <string name="offline_sync_error">Güncellenemedi, cihazdaki eski veri korundu.\n%1$s</string>
+    <string name="offline_sync_failed">Veriler işlenirken hata oluştu.</string>
+    <string name="offline_sync_empty">Sunucu boş liste gönderdi.</string>
+    <string name="offline_sync_paging_error">Sunucu sayfa bilgisi hatalı (%1$s).</string>
+    <string name="offline_sync_database_changed">Sunucudaki veritabanı (%1$s) oturumdakinden (%2$s) farklı. Çıkış yapıp tekrar giriş yapın.</string>
+
+    <string name="offline_error_server_url">Sunucu adresi geçersiz.</string>
+    <string name="offline_error_connection">Sunucuya bağlanılamadı. İnternet bağlantısını kontrol edin.</string>
+    <string name="offline_error_no_response">Sunucudan yanıt alınamadı.</string>
+    <string name="offline_error_session">Oturum geçersiz. Profil ekranından çıkış yapıp tekrar giriş yapın. Siparişler cihazda kalır.</string>
+    <string name="offline_error_endpoint_missing">Sunucuda offline sipariş servisi bulunamadı (HTTP %1$d).</string>
+    <string name="offline_error_server">Sunucu hatası (HTTP %1$d).</string>
+    <string name="offline_error_review">Siparişin Nebim\'de oluşup oluşmadığı bilinmiyor. Merkez kontrol edecek, yeniden sipariş açmayın.</string>
+    <string name="offline_error_not_confirmed">Sunucu siparişin Nebim\'e aktarıldığını onaylamadı.</string>
+
+    <string name="offline_orders_empty">Henüz sipariş yok. Yeni sipariş için + butonuna basın.</string>
+    <string name="offline_orders_new">Yeni sipariş</string>
+    <string name="offline_orders_send_all">Bekleyenleri Gönder (%1$d)</string>
+    <string name="offline_orders_send">Gönder</string>
+    <string name="offline_orders_open">Aç</string>
+    <string name="offline_orders_view">Görüntüle</string>
+    <string name="offline_orders_meta">%1$d ürün • %2$d adet • %3$s\n%4$s</string>
+    <string name="offline_orders_error_line">\nSon hata: %1$s</string>
+    <string name="offline_orders_uncertain_line">\nGönderim sonucu belirsiz. İçerik kilitli, tekrar Gönder\'e basın.</string>
+    <string name="offline_status_draft">Taslak</string>
+    <string name="offline_status_pending">Bekliyor</string>
+    <string name="offline_status_review">Kontrolde</string>
+    <string name="offline_status_sent">Gönderildi</string>
+    <string name="offline_orders_sending">Sipariş gönderiliyor…</string>
+    <string name="offline_orders_sent">Sipariş Nebim\'e gönderildi.</string>
+    <string name="offline_orders_sent_all">%1$d sipariş Nebim\'e gönderildi.</string>
+    <string name="offline_orders_sent_partial">%1$d / %2$d sipariş gönderildi.\n%3$s</string>
+    <string name="offline_orders_no_network">İnternet yok. Siparişler cihazda bekliyor.</string>
+    <string name="offline_orders_delete_title">Sipariş silinsin mi?</string>
+    <string name="offline_orders_delete_message">Bu sipariş henüz gönderilmedi. Silerseniz geri alınamaz.</string>
+    <string name="offline_orders_delete_sent">Yalnızca cihazdaki kayıt silinir. Nebim\'deki sipariş silinmez.</string>
+    <string name="offline_orders_delete_uncertain">Bu siparişin Nebim\'e ulaşıp ulaşmadığı bilinmiyor. Silmeden önce Nebim\'den kontrol edin.</string>
+    <string name="offline_need_data">Önce Offline Ayarlar ekranından verileri indirin.</string>
+    <string name="offline_need_warehouses">Depo listesi cihazda yok. İnternet varken Depolarım ekranından depoları güncelleyin.</string>
+    <string name="offline_need_data_database">Cihazdaki veriler başka bir veritabanına ait (%1$s). Offline Ayarlar ekranından verileri yeniden indirin.</string>
+
+    <string name="offline_customer_title">Müşteri Seç</string>
+    <string name="offline_customer_count">%1$d müşteri</string>
+    <string name="offline_customer_limit">İlk %1$d müşteri gösteriliyor. Aramayı daraltın.</string>
+    <string name="offline_customer_none">Müşteri bulunamadı.</string>
+    <string name="offline_setup_warehouse_hint">Tanımlı depolarınız listelenir. Her girişte güncellenir.</string>
+
+    <string name="offline_scan_qty">Adet</string>
+    <string name="offline_scan_qty_minus">Adedi azalt</string>
+    <string name="offline_scan_qty_plus">Adedi artır</string>
+    <string name="offline_scan_qty_invalid">Adet 1 ile %1$d arasında olmalı. Barkod eklenmedi.</string>
+    <string name="offline_scan_manual">Barkod Yaz</string>
+    <string name="offline_scan_manual_hint">Barkod</string>
+    <string name="offline_scan_add">Ekle</string>
+    <string name="offline_scan_ready">Barkodu okutun</string>
+    <string name="offline_scan_added">+%1$d  %2$s</string>
+    <string name="offline_scan_not_found">Kayıtlı değil: %1$s</string>
+    <string name="offline_scan_qty_limit">Eklenmedi. Bir üründen en fazla %1$d adet girilebilir.</string>
+    <string name="offline_scan_line_limit">Eklenmedi. Bir siparişte en fazla %1$d farklı ürün olabilir.</string>
+    <string name="offline_scan_locked">Bu sipariş değiştirilemez.</string>
+    <string name="offline_scan_other_database">Eklenmedi. Cihazdaki veriler bu siparişin veritabanına ait değil.</string>
+    <string name="offline_scan_dialog_open">Eklenmedi. Önce açık pencereyi kapatın.</string>
+    <string name="offline_scan_total">%1$d ürün • %2$d adet</string>
+    <string name="offline_scan_save">Kaydet</string>
+    <string name="offline_scan_empty">Kaydetmek için en az bir ürün okutun.</string>
+    <string name="offline_scan_draft_saved">Taslak olarak saklandı.</string>
+    <string name="offline_scan_saved_offline">İnternet yok. Sipariş cihaza kaydedildi, gönderim bekliyor.</string>
+    <string name="offline_scan_saved_not_sent">Sipariş cihaza kaydedildi, Nebim\'e aktarımı onaylanmadı.\n%1$s</string>
+    <string name="offline_scan_edit_qty">Adedi değiştir</string>
+    <string name="offline_scan_delete_line">Satır silinsin mi?</string>
 </resources>

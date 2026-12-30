@@ -3,6 +3,7 @@ package com.example.armineordermodule;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,6 +37,8 @@ public class ServerSettingsActivity extends AppCompatActivity {
     @Nullable
     private String initialReaderTypeOverride;
     private RfidReaderType detectedReaderType;
+    /** Zebra'da false: RFID ayarlari gizlenir ve Kaydet RFID'ye hic dokunmaz. */
+    private boolean rfidSupported;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +67,9 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
         detectedReaderType = RfidDeviceDetector.detect(this);
         initialReaderTypeOverride = RfidPreferences.getReaderTypeOverride(this);
+        rfidSupported = detectedReaderType != RfidReaderType.NONE;
+        findViewById(R.id.sectionRfidSettings)
+                .setVisibility(rfidSupported ? View.VISIBLE : View.GONE);
         rgReaderType.check(radioIdFor(RfidReaderType.fromPrefValue(initialReaderTypeOverride)));
         rgReaderType.setOnCheckedChangeListener((group, checkedId) -> renderReaderTypeState());
         renderReaderTypeState();
@@ -136,6 +142,12 @@ public class ServerSettingsActivity extends AppCompatActivity {
 
         DevicePreferences.setCustomDeviceName(this, etDeviceName.getText() != null
                 ? etDeviceName.getText().toString() : "");
+
+        if (!rfidSupported) {
+            Toast.makeText(this, R.string.server_url_saved, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
 
         boolean rfidEnabled = switchRfid.isChecked();
         RfidPreferences.setRfidEnabled(this, rfidEnabled);

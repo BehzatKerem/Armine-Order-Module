@@ -192,6 +192,7 @@ class RfidScanActivity : AppCompatActivity() {
         when (RfidConnectionManager.readerType) {
             RfidReaderType.BLD -> R.string.rfid_reader_type_bld
             RfidReaderType.CHAINWAY -> R.string.rfid_reader_type_chainway
+            RfidReaderType.NONE -> R.string.rfid_reader_type_none
         }
     )
 

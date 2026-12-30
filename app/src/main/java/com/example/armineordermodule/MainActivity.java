@@ -7,11 +7,11 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.armineordermodule.rfid.RfidConnectionManager;
+import com.example.armineordermodule.rfid.RfidDeviceDetector;
 import com.example.armineordermodule.rfid.RfidReaderType;
 import com.example.armineordermodule.rfid.RfidScanActivity;
 import com.google.android.material.button.MaterialButton;
@@ -34,6 +34,7 @@ public class MainActivity extends AppCompatActivity {
     private View dotRfidStatus;
     private TextView tvRfidStatus;
     private MaterialButton btnAppUpdate;
+    private boolean rfidSupported;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,9 +42,6 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         ImageButton btnProfile = findViewById(R.id.btnProfile);
-        MaterialButton btnProducts = findViewById(R.id.btnProducts);
-        MaterialButton btnCustomers = findViewById(R.id.btnCustomers);
-        MaterialButton btnWarehouses = findViewById(R.id.btnWarehouses);
         MaterialButton btnWholesaleOrder = findViewById(R.id.btnWholesaleOrder);
         MaterialButton btnWarehouseTransfer = findViewById(R.id.btnWarehouseTransfer);
         MaterialButton btnRfidCounting = findViewById(R.id.btnRfidCounting);
@@ -55,11 +53,6 @@ public class MainActivity extends AppCompatActivity {
         btnProfile.setOnClickListener(v ->
                 startActivity(new Intent(this, ProfileActivity.class)));
 
-        btnProducts.setOnClickListener(v -> showComingSoon());
-        btnCustomers.setOnClickListener(v ->
-                startActivity(new Intent(this, CustomersActivity.class)));
-        btnWarehouses.setOnClickListener(v ->
-                startActivity(new Intent(this, WarehousesActivity.class)));
         btnWholesaleOrder.setOnClickListener(v ->
                 startActivity(new Intent(this, WholesaleOrderListActivity.class)));
         btnWarehouseTransfer.setOnClickListener(v ->
@@ -68,6 +61,23 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, RfidHandheldCountingStartActivity.class)));
         btnRfidScan.setOnClickListener(v ->
                 startActivity(new Intent(this, RfidScanActivity.class)));
+        findViewById(R.id.btnOfflineOrder).setOnClickListener(v ->
+                startActivity(new Intent(this, OfflineOrderListActivity.class)));
+        findViewById(R.id.btnOfflineSettings).setOnClickListener(v ->
+                startActivity(new Intent(this, OfflineSettingsActivity.class)));
+
+        rfidSupported = RfidDeviceDetector.isRfidSupported(this);
+        if (!rfidSupported) {
+            hideRfidMenu();
+        }
+    }
+
+    /** Zebra: RFID ile calisan menuler ve baglanti durumu gosterilmez. */
+    private void hideRfidMenu() {
+        findViewById(R.id.rowRfidMenu).setVisibility(View.GONE);
+        findViewById(R.id.btnRfidCounting).setVisibility(View.GONE);
+        findViewById(R.id.btnRfidScan).setVisibility(View.GONE);
+        findViewById(R.id.chipRfidStatus).setVisibility(View.GONE);
     }
 
     @Override
@@ -85,6 +95,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // RFID terminallerinde offline menu gizlidir; denemek icin gelistirici modu acilir.
+        findViewById(R.id.rowOfflineMenu).setVisibility(
+                !rfidSupported || DeveloperModePreferences.isEnabled(this)
+                        ? View.VISIBLE : View.GONE);
+        if (!rfidSupported) {
+            return;
+        }
         refreshRfidStatusUi();
         maybeAutoReconnectRfid();
         statusHandler.post(statusPoller);
@@ -121,9 +138,5 @@ public class MainActivity extends AppCompatActivity {
         } else {
             tvRfidStatus.setText(R.string.main_rfid_status_disconnected);
         }
-    }
-
-    private void showComingSoon() {
-        Toast.makeText(this, R.string.menu_coming_soon, Toast.LENGTH_SHORT).show();
     }
 }

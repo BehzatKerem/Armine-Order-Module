@@ -65,6 +65,11 @@ object RfidConnectionManager {
 
     // --- Durum ---
 
+    /** `false` ise (Zebra) otomatik baglanma hic denenmez. */
+    @JvmStatic
+    val isRfidSupported: Boolean
+        get() = requireReader().type != RfidReaderType.NONE
+
     @JvmStatic
     val isConnected: Boolean
         get() = reader?.isConnected == true
@@ -107,7 +112,7 @@ object RfidConnectionManager {
     @JvmOverloads
     fun connectWithRetryAsync(onResult: RfidCallback<ConnectResult>? = null) {
         executor.execute {
-            val result = connectWithRetry(CONNECT_RETRY_ATTEMPTS)
+            val result = connectWithRetry(if (isRfidSupported) CONNECT_RETRY_ATTEMPTS else 1)
             post(onResult, result)
         }
     }
@@ -120,7 +125,7 @@ object RfidConnectionManager {
     @JvmStatic
     @JvmOverloads
     fun autoReconnectIfNeededAsync(onResult: RfidCallback<ConnectResult>? = null) {
-        if (isConnected) {
+        if (isConnected || !isRfidSupported) {
             return
         }
         if (!autoReconnecting.compareAndSet(false, true)) {

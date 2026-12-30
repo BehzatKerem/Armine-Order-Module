@@ -72,8 +72,45 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
-            <!-- Sira: Toptan Siparis, Depo Transferi, RFID Sayim, Depolarim, Musteriler, Urunler -->
+            <!-- Sira: Toptan Siparis, Depo Transferi, RFID Sayim.
+                 Depolarim: Profil ve Offline Ayarlar ekranlarinda. -->
+            <!-- Sadece barkodlu terminalde (Zebra) gorunur. Bkz. MainActivity.applyDeviceMenu -->
             <LinearLayout
+                android:id="@+id/rowOfflineMenu"
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:orientation="horizontal"
+                android:clipChildren="false"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOfflineOrder"
+                    style="@style/Widget.Armine.MenuButton"
+                    android:layout_width="0dp"
+                    android:layout_height="140dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/menu_offline_order"
+                    app:icon="@drawable/ic_menu_order"
+                    app:iconTint="@color/menu_icon_bg_order" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOfflineSettings"
+                    style="@style/Widget.Armine.MenuButton"
+                    android:layout_width="0dp"
+                    android:layout_height="140dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/menu_offline_settings"
+                    app:icon="@drawable/ic_settings"
+                    app:iconTint="@color/menu_icon_bg_rfid" />
+            </LinearLayout>
+
+            <!-- RFID ile calisan siparis ve transfer: RFID'siz terminalde gizlenir. -->
+            <LinearLayout
+                android:id="@+id/rowRfidMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -102,65 +139,15 @@
                     app:iconTint="@color/menu_icon_bg_transfer" />
             </LinearLayout>
 
-            <LinearLayout
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRfidCounting"
+                style="@style/Widget.Armine.MenuButton"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="140dp"
                 android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:clipChildren="false">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRfidCounting"
-                    style="@style/Widget.Armine.MenuButton"
-                    android:layout_width="0dp"
-                    android:layout_height="140dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/menu_rfid_counting"
-                    app:icon="@drawable/ic_menu_rfid"
-                    app:iconTint="@color/menu_icon_bg_rfid" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnWarehouses"
-                    style="@style/Widget.Armine.MenuButton"
-                    android:layout_width="0dp"
-                    android:layout_height="140dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/menu_warehouses"
-                    app:icon="@drawable/ic_menu_warehouses"
-                    app:iconTint="@color/menu_icon_bg_warehouses" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:clipChildren="false">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCustomers"
-                    style="@style/Widget.Armine.MenuButton"
-                    android:layout_width="0dp"
-                    android:layout_height="140dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/menu_customers"
-                    app:icon="@drawable/ic_menu_customers"
-                    app:iconTint="@color/menu_icon_bg_customers" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnProducts"
-                    style="@style/Widget.Armine.MenuButton"
-                    android:layout_width="0dp"
-                    android:layout_height="140dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/menu_products"
-                    app:icon="@drawable/ic_menu_products"
-                    app:iconTint="@color/menu_icon_bg_products" />
-            </LinearLayout>
+                android:text="@string/menu_rfid_counting"
+                app:icon="@drawable/ic_menu_rfid"
+                app:iconTint="@color/menu_icon_bg_rfid" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRfidScan"
@@ -193,6 +180,7 @@
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
+        android:id="@+id/chipRfidStatus"
         android:background="@drawable/bg_status_chip"
         android:gravity="center_vertical"
         android:orientation="horizontal"

@@ -11,6 +11,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.armineordermodule.rfid.RfidDeviceDetector;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -34,6 +35,11 @@ public class LoginActivity extends AppCompatActivity {
             // Oturum hala gecerli, giris ekrani atlaniyor. Depolar sunucuda degismis olabilir;
             // cevrimdisi acilista uyari gostermemek icin sonuc sadece loglanir.
             WarehouseSync.refreshInBackground(this, null);
+            openMainScreen();
+            return;
+        }
+
+        if (canContinueOffline()) {
             openMainScreen();
             return;
         }
@@ -89,6 +95,16 @@ public class LoginActivity extends AppCompatActivity {
             tvServerUrl.setText(serverUrl);
             tvServerUrl.setVisibility(View.VISIBLE);
         }
+    }
+
+    /**
+     * Barkodlu terminalde oturum suresi internet yokken dolduysa siparis alinmaya devam edilir;
+     * giris yapmak zaten mumkun degildir. Sunucu gonderimde yeniden giris ister.
+     */
+    private boolean canContinueOffline() {
+        return !TextUtils.isEmpty(AuthPreferences.getToken(this))
+                && RfidDeviceDetector.isZebraTerminal(this)
+                && !NetworkStatus.isOnline(this);
     }
 
     private void attemptLogin() {

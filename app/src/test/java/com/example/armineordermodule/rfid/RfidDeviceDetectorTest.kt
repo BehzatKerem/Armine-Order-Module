@@ -34,6 +34,31 @@ class RfidDeviceDetectorTest {
     }
 
     @Test
+    fun zebraHasNoRfid() {
+        listOf("Zebra Technologies" to "Zebra", "Zebra Technologies" to "Android", "unknown" to "ZEBRA")
+            .forEach { (manufacturer, brand) ->
+                assertEquals(
+                    RfidReaderType.NONE,
+                    RfidDeviceDetector.detect(manufacturer, brand, chainwayAppInstalled = false),
+                )
+            }
+    }
+
+    @Test
+    fun manualChoiceCannotEnableRfidOnZebra() {
+        RfidReaderType.entries.forEach {
+            assertEquals(RfidReaderType.NONE, RfidDeviceDetector.resolve(RfidReaderType.NONE, it))
+        }
+    }
+
+    @Test
+    fun manualChoiceStillWorksOnRfidDevices() {
+        assertEquals(RfidReaderType.CHAINWAY, RfidDeviceDetector.resolve(RfidReaderType.BLD, RfidReaderType.CHAINWAY))
+        assertEquals(RfidReaderType.BLD, RfidDeviceDetector.resolve(RfidReaderType.CHAINWAY, RfidReaderType.BLD))
+        assertEquals(RfidReaderType.CHAINWAY, RfidDeviceDetector.resolve(RfidReaderType.CHAINWAY, null))
+    }
+
+    @Test
     fun prefValuesRoundTrip() {
         RfidReaderType.entries.forEach {
             assertEquals(it, RfidReaderType.fromPrefValue(it.prefValue))

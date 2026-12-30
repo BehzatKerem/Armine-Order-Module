@@ -10,4 +10,6 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <!-- Offline musteri ve siparis verisi cihazdan cikmaz. -->
+    <exclude domain="database" path="armine_offline.db" />
 </full-backup-content>

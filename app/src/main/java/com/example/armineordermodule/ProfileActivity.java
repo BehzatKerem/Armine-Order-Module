@@ -49,6 +49,8 @@ public class ProfileActivity extends AppCompatActivity {
         tvVersion.setText(getString(R.string.profile_version, BuildConfig.VERSION_NAME));
 
         btnBack.setOnClickListener(v -> finish());
+        findViewById(R.id.btnWarehouses).setOnClickListener(v ->
+                startActivity(new Intent(this, WarehousesActivity.class)));
         setupDeveloperModeGesture(tvUsername);
         renderDeveloperMode();
 

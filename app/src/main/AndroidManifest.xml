@@ -12,6 +12,8 @@
          kontrol etmek icin (RfidDeviceDetector.CHAINWAY_SCANNER_PACKAGE). -->
     <queries>
         <package android:name="com.rscja.scanner" />
+        <!-- Zebra barkod okuma servisi (barcode.ZebraBarcodeScanner). -->
+        <package android:name="com.symbol.datawedge" />
     </queries>
 
     <application
@@ -96,6 +98,29 @@
 
         <activity
             android:name=".WholesaleOrderSummaryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OfflineOrderListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OfflineCustomerSelectActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".OfflineOrderSetupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".OfflineOrderScanActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".OfflineSettingsActivity"
             android:exported="false" />
 
         <activity
