@@ -57,21 +57,22 @@ final class OfflineOrderSender {
     }
 
     static void send(Context context, String localId, Callback callback) {
-        run(context, localId, false, callback);
+        run(context, localId, false, false, callback);
     }
 
-    static void sendAllPending(Context context, boolean online, Callback callback) {
-        run(context, null, online, callback);
+    static void sendAllPending(Context context, boolean online, boolean transfer,
+                               Callback callback) {
+        run(context, null, online, transfer, callback);
     }
 
     private static void run(Context context, @Nullable String localId, boolean online,
-                            Callback callback) {
+                            boolean transfer, Callback callback) {
         Context app = context.getApplicationContext();
         EXECUTOR.execute(() -> {
             OfflineDao dao = OfflineDatabase.dao(app);
             List<String> ids = localId != null
                     ? java.util.Collections.singletonList(localId)
-                    : dao.getPendingOrderIds(AuthPreferences.getOwnerKey(app), online);
+                    : dao.getPendingOrderIds(AuthPreferences.getOwnerKey(app), online, transfer);
             Summary summary = new Summary();
             summary.total = ids.size();
             for (String id : ids) {
@@ -97,8 +98,7 @@ final class OfflineOrderSender {
 
         OfflineApiClient.Result result;
         try {
-            result = OfflineApiClient.post(app, order.online
-                            ? OfflineApiClient.ONLINE_ORDER_CREATE : OfflineApiClient.ORDER_CREATE,
+            result = OfflineApiClient.post(app, endpoint(order),
                     order.toApiJson(dao.getLines(localId)));
         } catch (JSONException e) {
             result = new OfflineApiClient.Result();
@@ -112,7 +112,8 @@ final class OfflineOrderSender {
             return outcome;
         }
         if (outcome == Outcome.REVIEW) {
-            String review = app.getString(R.string.offline_error_review);
+            String review = app.getString(order.transfer
+                    ? R.string.transfer_error_review : R.string.offline_error_review);
             summary.error = review;
             dao.markReview(localId, result.data.optInt("headerId", 0), review);
             return outcome;
@@ -124,11 +125,19 @@ final class OfflineOrderSender {
         String message = result.success
                 ? OfflineApiClient.string(result.data, "statusMessage") : result.message;
         if (TextUtils.isEmpty(message)) {
-            message = app.getString(R.string.offline_error_not_confirmed);
+            message = app.getString(order.transfer
+                    ? R.string.transfer_error_not_confirmed : R.string.offline_error_not_confirmed);
         }
         summary.error = message;
         dao.updateSendState(localId, uncertainAfter(outcome, order.sendUncertain), message);
         return outcome;
+    }
+
+    private static String endpoint(OfflineOrder order) {
+        if (order.transfer) {
+            return OfflineApiClient.TRANSFER_CREATE;
+        }
+        return order.online ? OfflineApiClient.ONLINE_ORDER_CREATE : OfflineApiClient.ORDER_CREATE;
     }
 
     /** Yetmeyen urunlerin guncel stogunu satirlara yazar; okutma ekrani bunlari kirmizi gosterir. */

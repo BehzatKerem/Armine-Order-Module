@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
  * Tablo degisince {@code version} artirilir ve Migration yazilir. fallbackToDestructiveMigration
  * KULLANILMAZ: gonderilmemis siparisler silinirdi.
  */
-@Database(version = 3, entities = {
+@Database(version = 4, entities = {
         OfflineCustomer.class, OfflineBarcode.class, OfflineWarehouse.class,
         OfflineDataInfo.class, OfflineOrder.class, OfflineOrderLine.class})
 public abstract class OfflineDatabase extends RoomDatabase {
@@ -49,6 +49,16 @@ public abstract class OfflineDatabase extends RoomDatabase {
         }
     };
 
+    private static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE orders ADD COLUMN transfer INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE orders ADD COLUMN toOfficeCode TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE orders ADD COLUMN toWarehouseCode TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE orders ADD COLUMN toWarehouseDescription TEXT NOT NULL DEFAULT ''");
+        }
+    };
+
     private static volatile OfflineDatabase instance;
 
     public abstract OfflineDao dao();
@@ -61,7 +71,7 @@ public abstract class OfflineDatabase extends RoomDatabase {
                 if (current == null) {
                     current = Room.databaseBuilder(context.getApplicationContext(),
                             OfflineDatabase.class, FILE_NAME)
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                             .build();
                     instance = current;
                 }

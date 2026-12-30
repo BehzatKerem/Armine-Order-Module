@@ -16,10 +16,11 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
 
-/** Barkodla alinan siparisler (offline veya online): gonderilmeyenler ustte, gonderilenler altta. */
+/** Barkodla alinan siparisler (offline veya online) ya da depo transferleri: gonderilmeyenler ustte, gonderilenler altta. */
 public class OfflineOrderListActivity extends AppCompatActivity {
 
     private static final String EXTRA_ONLINE = "extra_online";
+    private static final String EXTRA_TRANSFER = "extra_transfer";
 
     private final OfflineOrderListAdapter adapter =
             new OfflineOrderListAdapter(new OfflineOrderListAdapter.Listener() {
@@ -44,18 +45,29 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     private View tvEmpty;
     private SendingDialog sendingDialog;
     private boolean online;
+    private boolean transfer;
 
     static Intent intent(Context context, boolean online) {
         return new Intent(context, OfflineOrderListActivity.class).putExtra(EXTRA_ONLINE, online);
+    }
+
+    static Intent transferIntent(Context context) {
+        return intent(context, true).putExtra(EXTRA_TRANSFER, true);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         online = getIntent().getBooleanExtra(EXTRA_ONLINE, false);
+        transfer = getIntent().getBooleanExtra(EXTRA_TRANSFER, false);
         setContentView(R.layout.activity_offline_order_list);
         if (online) {
-            ((TextView) findViewById(R.id.tvTitle)).setText(R.string.menu_wholesale_order);
+            ((TextView) findViewById(R.id.tvTitle)).setText(transfer
+                    ? R.string.menu_warehouse_transfer : R.string.menu_wholesale_order);
+        }
+        if (transfer) {
+            ((TextView) findViewById(R.id.tvOrdersEmpty)).setText(R.string.transfers_empty);
+            findViewById(R.id.fabNewOrder).setContentDescription(getString(R.string.transfers_new));
         }
         btnSendAll = findViewById(R.id.btnSendAll);
         tvEmpty = findViewById(R.id.tvOrdersEmpty);
@@ -83,7 +95,7 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     private void reload() {
         OfflineDatabase.io().execute(() -> {
             List<OfflineOrderSummary> orders = OfflineDatabase.dao(this)
-                    .getOrders(AuthPreferences.getOwnerKey(this), online);
+                    .getOrders(AuthPreferences.getOwnerKey(this), online, transfer);
             int pending = 0;
             for (OfflineOrderSummary summary : orders) {
                 if (OfflineOrder.STATUS_PENDING.equals(summary.order.status)) {
@@ -102,7 +114,10 @@ public class OfflineOrderListActivity extends AppCompatActivity {
 
     private void startNewOrder() {
         if (online) {
-            if (NetworkStatus.isOnline(this)) {
+            if (NetworkStatus.isOnline(this) && transfer) {
+                startActivity(new Intent(this, WarehouseTransferActivity.class)
+                        .putExtra(WarehouseTransferActivity.EXTRA_BARCODE_TRANSFER, true));
+            } else if (NetworkStatus.isOnline(this)) {
                 startActivity(new Intent(this, CustomersActivity.class)
                         .putExtra(CustomersActivity.EXTRA_SELECT_MODE, true)
                         .putExtra(CustomersActivity.EXTRA_BARCODE_ORDER, true));
@@ -141,10 +156,12 @@ public class OfflineOrderListActivity extends AppCompatActivity {
     /** @param localId null ise bekleyenlerin tamami. */
     private void send(String localId) {
         if (!NetworkStatus.isOnline(this)) {
-            Toast.makeText(this, R.string.offline_orders_no_network, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, transfer
+                    ? R.string.transfers_no_network : R.string.offline_orders_no_network, Toast.LENGTH_LONG).show();
             return;
         }
-        sendingDialog.show(R.string.offline_orders_sending);
+        sendingDialog.show(transfer
+                ? R.string.warehouse_transfer_sending : R.string.offline_orders_sending);
         OfflineOrderSender.Callback callback = summary -> {
             if (isDestroyed()) {
                 return;
@@ -152,11 +169,13 @@ public class OfflineOrderListActivity extends AppCompatActivity {
             sendingDialog.dismiss();
             reload();
             if (summary.sent == summary.total) {
-                Toast.makeText(this, getString(R.string.offline_orders_sent_all, summary.sent),
+                Toast.makeText(this, getString(transfer
+                                ? R.string.transfers_sent_all : R.string.offline_orders_sent_all, summary.sent),
                         Toast.LENGTH_LONG).show();
             } else {
                 new AlertDialog.Builder(this)
-                        .setMessage(getString(R.string.offline_orders_sent_partial,
+                        .setMessage(getString(transfer
+                                        ? R.string.transfers_sent_partial : R.string.offline_orders_sent_partial,
                                 summary.sent, summary.total,
                                 summary.error != null ? summary.error : ""))
                         .setPositiveButton(R.string.offline_ok, null)
@@ -166,16 +185,24 @@ public class OfflineOrderListActivity extends AppCompatActivity {
         if (localId != null) {
             OfflineOrderSender.send(this, localId, callback);
         } else {
-            OfflineOrderSender.sendAllPending(this, online, callback);
+            OfflineOrderSender.sendAllPending(this, online, transfer, callback);
         }
     }
 
     private void confirmDelete(OfflineOrder order) {
-        int message = order.isSent() ? R.string.offline_orders_delete_sent
-                : order.sendUncertain || order.isInReview() ? R.string.offline_orders_delete_uncertain
-                : R.string.offline_orders_delete_message;
+        int message;
+        if (order.isSent()) {
+            message = transfer ? R.string.transfers_delete_sent : R.string.offline_orders_delete_sent;
+        } else if (order.sendUncertain || order.isInReview()) {
+            message = transfer ? R.string.transfers_delete_uncertain
+                    : R.string.offline_orders_delete_uncertain;
+        } else {
+            message = transfer ? R.string.transfers_delete_message
+                    : R.string.offline_orders_delete_message;
+        }
         new AlertDialog.Builder(this)
-                .setTitle(R.string.offline_orders_delete_title)
+                .setTitle(transfer
+                        ? R.string.transfers_delete_title : R.string.offline_orders_delete_title)
                 .setMessage(message)
                 .setPositiveButton(R.string.offline_delete, (dialog, which) -> {
                     OfflineDatabase.io().execute(() ->

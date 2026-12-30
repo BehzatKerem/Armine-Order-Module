@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Barkodla alinan siparisin 3. adimi: okutma. Her okutma aninda veritabanina yazilir; uygulama
+ * Barkodla alinan siparisin 3. adimi (transferde 2. adim): okutma. Her okutma aninda veritabanina yazilir; uygulama
  * kapansa da kaybolmaz. Online sipariste urun ve stok sunucudan gelir ({@link OnlineOrderScan}). RFID okuyucu kullanilmaz ({@link RfidConnectionManager}'dan sadece
  * ses calinir).
  */
@@ -35,6 +35,7 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
 
     private static final String EXTRA_LOCAL_ID = "extra_local_id";
     private static final String EXTRA_ONLINE = "extra_online";
+    private static final String EXTRA_TRANSFER = "extra_transfer";
 
     private interface TextAction {
         /** @return true ise pencere kapanir. */
@@ -52,6 +53,7 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     private AlertDialog openDialog;
     private boolean saving;
     private boolean online;
+    private boolean transfer;
     /** Online okutmalar sirayla sorgulanir; veritabani thread'i agi beklemesin diye ayridir. */
     private final ExecutorService onlineScans = Executors.newSingleThreadExecutor();
     private final AtomicBoolean closed = new AtomicBoolean(false);
@@ -61,7 +63,8 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     static Intent intent(Context context, OfflineOrder order) {
         return new Intent(context, OfflineOrderScanActivity.class)
                 .putExtra(EXTRA_LOCAL_ID, order.localId)
-                .putExtra(EXTRA_ONLINE, order.online);
+                .putExtra(EXTRA_ONLINE, order.online)
+                .putExtra(EXTRA_TRANSFER, order.transfer);
     }
 
     @Override
@@ -73,6 +76,7 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
             return;
         }
         online = getIntent().getBooleanExtra(EXTRA_ONLINE, false);
+        transfer = getIntent().getBooleanExtra(EXTRA_TRANSFER, false);
         setContentView(R.layout.activity_offline_order_scan);
         etQty = findViewById(R.id.etScanQty);
         tvResult = findViewById(R.id.tvScanResult);
@@ -284,10 +288,17 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
             finish();
             return;
         }
-        ((TextView) findViewById(R.id.tvTitle)).setText(order.customerDescription.isEmpty()
-                ? order.customerCode : order.customerDescription);
-        ((TextView) findViewById(R.id.tvScanWarehouse)).setText(
-                order.warehouseDescription.isEmpty() ? order.warehouseCode : order.warehouseDescription);
+        TextView title = findViewById(R.id.tvTitle);
+        TextView warehouse = findViewById(R.id.tvScanWarehouse);
+        if (transfer) {
+            title.setText(R.string.menu_warehouse_transfer);
+            warehouse.setText(getString(R.string.warehouse_transfer_scan_route,
+                    order.warehouseLabel(), order.toWarehouseLabel()));
+        } else {
+            title.setText(order.customerDescription.isEmpty()
+                    ? order.customerCode : order.customerDescription);
+            warehouse.setText(order.warehouseLabel());
+        }
 
         boolean editable = order.isEditable();
         findViewById(R.id.panelScanInput).setVisibility(editable ? View.VISIBLE : View.GONE);
@@ -437,7 +448,8 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
                     btnSave.setEnabled(true);
                     Toast.makeText(this, R.string.offline_scan_empty, Toast.LENGTH_LONG).show();
                 } else if (!NetworkStatus.isOnline(this)) {
-                    Toast.makeText(this, R.string.offline_scan_saved_offline, Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, transfer ? R.string.transfer_saved_offline
+                            : R.string.offline_scan_saved_offline, Toast.LENGTH_LONG).show();
                     finish();
                 } else {
                     send();
@@ -447,19 +459,21 @@ public class OfflineOrderScanActivity extends AppCompatActivity {
     }
 
     private void send() {
-        sendingDialog.show(R.string.offline_orders_sending);
+        sendingDialog.show(transfer
+                ? R.string.warehouse_transfer_sending : R.string.offline_orders_sending);
         OfflineOrderSender.send(this, localId, summary -> {
             if (isDestroyed()) {
                 return;
             }
             sendingDialog.dismiss();
             if (summary.sent == 1) {
-                Toast.makeText(this, R.string.offline_orders_sent, Toast.LENGTH_LONG).show();
+                Toast.makeText(this, transfer ? R.string.transfer_sent : R.string.offline_orders_sent, Toast.LENGTH_LONG).show();
                 finish();
                 return;
             }
             openDialog = new AlertDialog.Builder(this)
-                    .setMessage(getString(R.string.offline_scan_saved_not_sent,
+                    .setMessage(getString(transfer
+                                    ? R.string.transfer_saved_not_sent : R.string.offline_scan_saved_not_sent,
                             summary.error != null ? summary.error : ""))
                     .setCancelable(false)
                     .setPositiveButton(R.string.offline_ok, (dialog, which) -> {

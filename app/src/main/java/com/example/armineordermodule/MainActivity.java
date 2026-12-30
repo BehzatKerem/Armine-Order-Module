@@ -71,8 +71,9 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btnOnlineOrder).setOnClickListener(v ->
                 openOnline(OfflineOrderListActivity.intent(this, true)));
-        // Ekranlari henuz yok; hazir olunca openOnline(...) ile acilacaklar.
-        findViewById(R.id.btnOnlineTransfer).setOnClickListener(v -> openOnline(null));
+        findViewById(R.id.btnOnlineTransfer).setOnClickListener(v ->
+                openOnline(OfflineOrderListActivity.transferIntent(this)));
+        // Ekrani henuz yok; hazir olunca openOnline(...) ile acilacak.
         findViewById(R.id.btnOnlineCounting).setOnClickListener(v -> openOnline(null));
 
         rfidSupported = RfidDeviceDetector.isRfidSupported(this);

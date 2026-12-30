@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.View;
@@ -32,7 +33,11 @@ import okhttp3.Call;
  */
 public class WarehouseTransferActivity extends AppCompatActivity {
 
+    /** RFID yerine barkod okutma ekrani acilir (Zebra). */
+    static final String EXTRA_BARCODE_TRANSFER = "extra_barcode_transfer";
+
     private static final int MIN_TARGET_SEARCH_LENGTH = 3;
+    private static final int MAX_DESCRIPTION = 500;
 
     private WarehouseSelectAdapter sourceAdapter;
     private WarehouseSelectAdapter targetAdapter;
@@ -45,6 +50,10 @@ public class WarehouseTransferActivity extends AppCompatActivity {
     private RecyclerView rvTargetWarehouses;
     private MaterialButton btnStartTransfer;
     private TextInputEditText etTargetSearch;
+    private View tilDescription;
+    private TextInputEditText etDescription;
+    /** Hedef secilince yazilan aciklama; kullanici degistirdiyse uzerine yazilmaz. */
+    private String suggestedDescription = "";
 
     private Call targetSearchCall;
     private int targetSearchRequestId;
@@ -57,6 +66,9 @@ public class WarehouseTransferActivity extends AppCompatActivity {
 
         ImageButton btnBack = findViewById(R.id.btnBack);
         etTargetSearch = findViewById(R.id.etTargetSearch);
+        tilDescription = findViewById(R.id.tilTransferDescription);
+        etDescription = findViewById(R.id.etTransferDescription);
+        etDescription.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_DESCRIPTION)});
         sourceSection = findViewById(R.id.sourceSection);
         tvSourceEmpty = findViewById(R.id.tvSourceEmpty);
         tvTargetStatus = findViewById(R.id.tvTargetStatus);
@@ -85,6 +97,7 @@ public class WarehouseTransferActivity extends AppCompatActivity {
                 return;
             }
             hideTargetKeyboard();
+            suggestDescription(warehouse);
             showTargetMessage(getString(
                     R.string.warehouse_transfer_target_result_count, targetAdapter.getItemCount()), false);
             refreshStartButton();
@@ -219,6 +232,9 @@ public class WarehouseTransferActivity extends AppCompatActivity {
         if (btnStartTransfer.getVisibility() != visibility) {
             btnStartTransfer.setVisibility(visibility);
         }
+        if (tilDescription.getVisibility() != visibility) {
+            tilDescription.setVisibility(visibility);
+        }
     }
 
     private void keepTargetResultsAboveKeyboard(View transferRoot) {
@@ -230,8 +246,14 @@ public class WarehouseTransferActivity extends AppCompatActivity {
             int rootBottom = location[1] + transferRoot.getHeight();
             int covered = Math.max(0, rootBottom - visible.bottom);
             int threshold = (int) (80 * transferRoot.getResources().getDisplayMetrics().density);
-            boolean imeOpen = covered > threshold || etTargetSearch.hasFocus();
-            setTargetSearchChrome(imeOpen);
+            boolean keyboardOpen = covered > threshold;
+            if (etDescription.hasFocus()) {
+                // Aciklama yazilirken alan ve buton gorunur kalir, yer acmak icin depo listesi kapanir.
+                setTargetSearchChrome(false);
+                sourceSection.setVisibility(keyboardOpen ? View.GONE : View.VISIBLE);
+            } else {
+                setTargetSearchChrome(keyboardOpen || etTargetSearch.hasFocus());
+            }
             int pad = covered > threshold ? covered : 0;
             if (transferRoot.getPaddingBottom() != pad) {
                 transferRoot.setPadding(
@@ -241,6 +263,22 @@ public class WarehouseTransferActivity extends AppCompatActivity {
                         pad);
             }
         });
+    }
+
+    /** Toptan siparisteki gibi: "kullanici - hedef depo". */
+    private void suggestDescription(WarehouseItem target) {
+        if (!descriptionText().equals(suggestedDescription)) {
+            return;
+        }
+        String userName = AuthPreferences.getUserName(this);
+        String suggestion = TextUtils.isEmpty(userName) ? sourceLabel(target)
+                : userName + " - " + sourceLabel(target);
+        etDescription.setText(suggestion);
+        suggestedDescription = descriptionText();
+    }
+
+    private String descriptionText() {
+        return etDescription.getText() != null ? etDescription.getText().toString().trim() : "";
     }
 
     private void hideTargetKeyboard() {
@@ -351,6 +389,11 @@ public class WarehouseTransferActivity extends AppCompatActivity {
             return;
         }
 
+        if (getIntent().getBooleanExtra(EXTRA_BARCODE_TRANSFER, false)) {
+            createBarcodeTransfer(source, target);
+            return;
+        }
+
         Intent intent = new Intent(this, WarehouseTransferScanActivity.class);
         intent.putExtra(WarehouseTransferScanActivity.EXTRA_SOURCE_OFFICE, source.officeCode);
         intent.putExtra(WarehouseTransferScanActivity.EXTRA_SOURCE_WAREHOUSE, source.warehouseCode);
@@ -358,7 +401,39 @@ public class WarehouseTransferActivity extends AppCompatActivity {
         intent.putExtra(WarehouseTransferScanActivity.EXTRA_TARGET_OFFICE, target.officeCode);
         intent.putExtra(WarehouseTransferScanActivity.EXTRA_TARGET_WAREHOUSE, target.warehouseCode);
         intent.putExtra(WarehouseTransferScanActivity.EXTRA_TARGET_DESCRIPTION, sourceLabel(target));
+        intent.putExtra(WarehouseTransferScanActivity.EXTRA_DESCRIPTION, descriptionText());
         startActivity(intent);
+    }
+
+    private void createBarcodeTransfer(WarehouseItem source, WarehouseItem target) {
+        if (TextUtils.isEmpty(source.officeCode) || TextUtils.isEmpty(target.officeCode)) {
+            Toast.makeText(this, R.string.transfer_office_missing, Toast.LENGTH_LONG).show();
+            return;
+        }
+        btnStartTransfer.setEnabled(false); // Cift dokunma ikinci transfer acmasin.
+
+        OfflineOrder order = OfflineOrder.create(System.currentTimeMillis());
+        order.online = true;
+        order.transfer = true;
+        order.stockControl = true;
+        order.ownerKey = AuthPreferences.getOwnerKey(this);
+        order.databaseName = AuthPreferences.getDefaultDatabase(this).trim();
+        order.companyCode = AuthPreferences.getCompanyCode(this);
+        order.officeCode = source.officeCode;
+        order.warehouseCode = source.warehouseCode;
+        order.warehouseDescription = sourceLabel(source);
+        order.toOfficeCode = target.officeCode;
+        order.toWarehouseCode = target.warehouseCode;
+        order.toWarehouseDescription = sourceLabel(target);
+        order.description = descriptionText();
+
+        OfflineDatabase.io().execute(() -> {
+            OfflineDatabase.dao(this).insertOrder(order);
+            runOnUiThread(() -> {
+                startActivity(OfflineOrderScanActivity.intent(this, order));
+                finish();
+            });
+        });
     }
 
     private static String sourceLabel(WarehouseItem item) {

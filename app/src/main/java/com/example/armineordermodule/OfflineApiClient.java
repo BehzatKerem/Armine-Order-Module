@@ -31,6 +31,8 @@ final class OfflineApiClient {
     static final String ONLINE_PRODUCT = "/api/FrogMobileBarcodeTerminal/GetProduct";
     static final String ONLINE_ORDER_CREATE = "/api/FrogMobileBarcodeTerminal/WholesaleCreate";
 
+    static final String TRANSFER_CREATE = "/api/FrogMobileBarcodeTerminal/WarehouseTransferCreate";
+
     /** Kullanici okutma ekraninda beklerken yapilan sorgunun en uzun suresi. */
     private static final int QUICK_TIMEOUT_SECONDS = 15;
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");

@@ -155,7 +155,7 @@ public final class WarehouseTransferSender {
                 json = WarehouseTransferRequest.toApiJson(
                         guid,
                         companyCode,
-                        "",
+                        header.description,
                         header.officeCode,
                         header.warehouseCode,
                         header.toOfficeCode,

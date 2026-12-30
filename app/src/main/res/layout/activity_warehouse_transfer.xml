@@ -143,6 +143,27 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilTransferDescription"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp"
+        android:hint="@string/wholesale_order_description_hint"
+        app:boxStrokeColor="@color/login_primary"
+        app:hintTextColor="@color/login_primary">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etTransferDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnStartTransfer"
         android:layout_width="match_parent"

@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * Barkodla alinan toptan siparis; {@link #online} ise urun ve stok sunucudan sorgulanir, degilse
- * cihaza indirilmis listeden. RFID siparisinden ({@link WholesaleOrder}) bagimsizdir.
+ * cihaza indirilmis listeden. {@link #transfer} ise siparis degil depo transferidir (her zaman online). RFID siparisinden ({@link WholesaleOrder}) bagimsizdir.
  */
 @Entity(tableName = "orders", indices = {@Index(value = "orderGuid", unique = true)})
 public class OfflineOrder {
@@ -45,8 +45,16 @@ public class OfflineOrder {
     public String ownerKey = "";
     /** Barkod Terminal siparisi. Bkz. docs/BARKOD_TERMINAL_API.md. */
     public boolean online;
-    /** Yalnizca online sipariste: stoktan fazlasi eklenmez. */
+    /** Yalnizca online kayitta: stoktan fazlasi eklenmez. Transferde her zaman aciktir. */
     public boolean stockControl;
+    /** Musteri yerine hedef depo vardir; {@link #orderGuid}, transferGuid olarak gider. */
+    public boolean transfer;
+    @NonNull
+    public String toOfficeCode = "";
+    @NonNull
+    public String toWarehouseCode = "";
+    @NonNull
+    public String toWarehouseDescription = "";
     @NonNull
     public String databaseName = "";
     @NonNull
@@ -97,9 +105,17 @@ public class OfflineOrder {
         return !isSent() && !isInReview() && !sendUncertain;
     }
 
+    String warehouseLabel() {
+        return warehouseDescription.isEmpty() ? warehouseCode : warehouseDescription;
+    }
+
+    String toWarehouseLabel() {
+        return toWarehouseDescription.isEmpty() ? toWarehouseCode : toWarehouseDescription;
+    }
+
     /**
-     * WholesaleCreate govdesi. Bkz. docs/OFFLINE_SIPARIS_API.md Bolum 5 ve
-     * docs/BARKOD_TERMINAL_API.md Bolum 6.
+     * WholesaleCreate veya (transferde) WarehouseTransferCreate govdesi. Bkz. docs/OFFLINE_SIPARIS_API.md Bolum 5 ve
+     * docs/BARKOD_TERMINAL_API.md Bolum 6-7.
      */
     JSONObject toApiJson(List<OfflineOrderLine> lines) throws JSONException {
         JSONArray linesJson = new JSONArray();
@@ -107,6 +123,18 @@ public class OfflineOrder {
         for (int i = lines.size() - 1; i >= 0; i--) {
             OfflineOrderLine line = lines.get(i);
             linesJson.put(new JSONObject().put("barcode", line.barcode).put("quantity", line.qty));
+        }
+        if (transfer) {
+            return new JSONObject()
+                    .put("transferGuid", orderGuid)
+                    .put("databaseName", databaseName)
+                    .put("companyCode", companyCode)
+                    .put("officeCode", officeCode)
+                    .put("warehouseCode", warehouseCode)
+                    .put("toOfficeCode", toOfficeCode)
+                    .put("toWarehouseCode", toWarehouseCode)
+                    .put("description", description)
+                    .put("lines", linesJson);
         }
         JSONObject json = new JSONObject()
                 .put("orderGuid", orderGuid)

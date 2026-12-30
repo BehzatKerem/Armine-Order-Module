@@ -103,12 +103,15 @@ public abstract class OfflineDao {
     @Query("SELECT o.*, (SELECT COUNT(*) FROM order_lines l WHERE l.orderId = o.localId) AS lineCount,"
             + " (SELECT COALESCE(SUM(l.qty), 0) FROM order_lines l WHERE l.orderId = o.localId) AS totalQty"
             + " FROM orders o WHERE o.ownerKey = :ownerKey AND o.online = :online"
+            + " AND o.transfer = :transfer"
             + " ORDER BY o.status = 'SENT', o.createdAtMillis DESC")
-    abstract List<OfflineOrderSummary> getOrders(String ownerKey, boolean online);
+    abstract List<OfflineOrderSummary> getOrders(String ownerKey, boolean online,
+                                                    boolean transfer);
 
-    @Query("SELECT localId FROM orders WHERE ownerKey = :ownerKey AND online = :online AND status = 'PENDING'"
+    @Query("SELECT localId FROM orders WHERE ownerKey = :ownerKey AND online = :online"
+            + " AND transfer = :transfer AND status = 'PENDING'"
             + " ORDER BY createdAtMillis")
-    abstract List<String> getPendingOrderIds(String ownerKey, boolean online);
+    abstract List<String> getPendingOrderIds(String ownerKey, boolean online, boolean transfer);
 
     @Query("DELETE FROM orders WHERE localId = :localId")
     abstract void deleteOrder(String localId);

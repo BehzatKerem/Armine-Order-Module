@@ -59,10 +59,16 @@ class OfflineOrderListAdapter extends RecyclerView.Adapter<OfflineOrderListAdapt
         holder.customer.setText(TextUtils.isEmpty(order.customerDescription)
                 ? order.customerCode : order.customerDescription);
 
-        String warehouse = TextUtils.isEmpty(order.warehouseDescription)
-                ? order.warehouseCode : order.warehouseDescription;
-        String meta = context.getString(R.string.offline_orders_meta, summary.lineCount,
-                summary.totalQty, warehouse, dateFormat.format(new Date(order.createdAtMillis)));
+        String date = dateFormat.format(new Date(order.createdAtMillis));
+        String meta;
+        if (order.transfer) {
+            holder.customer.setText(context.getString(R.string.warehouse_transfer_scan_route,
+                    order.warehouseLabel(), order.toWarehouseLabel()));
+            meta = context.getString(R.string.transfers_meta, summary.lineCount, summary.totalQty, date);
+        } else {
+            meta = context.getString(R.string.offline_orders_meta, summary.lineCount,
+                    summary.totalQty, order.warehouseLabel(), date);
+        }
         if (!order.isSent() && !TextUtils.isEmpty(order.lastError)) {
             meta += context.getString(R.string.offline_orders_error_line, order.lastError);
         }

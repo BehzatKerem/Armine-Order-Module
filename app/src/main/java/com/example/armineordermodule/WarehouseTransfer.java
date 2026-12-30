@@ -20,6 +20,11 @@ public class WarehouseTransfer {
     public String toOfficeCode = "";
     public String toWarehouseCode = "";
     public String targetDescription = "";
+    /**
+     * Nebim'e giden aciklama. Kayitla saklanir: sunucu ayni transferGuid'in parcalarinda
+     * aciklama degisirse 409 doner.
+     */
+    public String description = "";
     public long createdAtMillis;
     public int headerId;
     /** Nebim aktarimi tamamlandi. alreadySent yaniti da bunu true yapar. */
@@ -68,6 +73,7 @@ public class WarehouseTransfer {
         json.put("toOfficeCode", toOfficeCode != null ? toOfficeCode : "");
         json.put("toWarehouseCode", toWarehouseCode != null ? toWarehouseCode : "");
         json.put("targetDescription", targetDescription != null ? targetDescription : "");
+        json.put("description", description != null ? description : "");
         json.put("createdAtMillis", createdAtMillis);
         json.put("headerId", headerId);
         json.put("isNebimSend", isNebimSend);
@@ -99,6 +105,7 @@ public class WarehouseTransfer {
         transfer.toOfficeCode = json.optString("toOfficeCode", "");
         transfer.toWarehouseCode = json.optString("toWarehouseCode", "");
         transfer.targetDescription = json.optString("targetDescription", "");
+        transfer.description = json.optString("description", "");
         transfer.createdAtMillis = json.optLong("createdAtMillis", 0L);
         transfer.headerId = json.optInt("headerId", 0);
         transfer.isNebimSend = json.optBoolean("isNebimSend", false);

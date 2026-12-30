@@ -59,6 +59,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
     public static final String EXTRA_TARGET_OFFICE = "extra_target_office";
     public static final String EXTRA_TARGET_WAREHOUSE = "extra_target_warehouse";
     public static final String EXTRA_TARGET_DESCRIPTION = "extra_target_description";
+    public static final String EXTRA_DESCRIPTION = "extra_description";
     public static final String EXTRA_TRANSFER_GUID = "extra_transfer_guid";
 
     private static final String STATE_TRANSFER = "state_transfer";
@@ -100,6 +101,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
     private String targetOffice = "";
     private String targetWarehouse = "";
     private String targetDescription = "";
+    private String description = "";
     private long createdAtMillis;
     private int headerId;
     private boolean nebimSent;
@@ -270,6 +272,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         targetOffice = textExtra(EXTRA_TARGET_OFFICE);
         targetWarehouse = textExtra(EXTRA_TARGET_WAREHOUSE);
         targetDescription = textExtra(EXTRA_TARGET_DESCRIPTION);
+        description = textExtra(EXTRA_DESCRIPTION);
         createdAtMillis = System.currentTimeMillis();
         return true;
     }
@@ -282,6 +285,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         targetOffice = transfer.toOfficeCode;
         targetWarehouse = transfer.toWarehouseCode;
         targetDescription = transfer.targetDescription;
+        description = transfer.description;
         createdAtMillis = transfer.createdAtMillis;
         headerId = transfer.headerId;
         nebimSent = transfer.isNebimSend;
@@ -317,6 +321,7 @@ public class WarehouseTransferScanActivity extends AppCompatActivity {
         transfer.toOfficeCode = targetOffice;
         transfer.toWarehouseCode = targetWarehouse;
         transfer.targetDescription = targetDescription;
+        transfer.description = description;
         transfer.createdAtMillis = createdAtMillis;
         transfer.headerId = headerId;
         transfer.isNebimSend = nebimSent;
